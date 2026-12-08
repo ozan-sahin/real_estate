@@ -110,7 +110,7 @@ with column2:
         tile.metric(label="Renovation costs (in first three years at most 15%)", value=f"🛠️{(gebaude_wert_anteil*price/ 100 * 0.15):,.0f} €")
     with column111:
         tile = column111.container(height="content", border=True)
-        tile.metric(label="Cashflow", value=f"💶{(65 * price_per_m2 - df_amortization.loc[1,'Total Payment']):,.0f} €")
+        tile.metric(label="Cashflow", value=f"💶{(area * price_per_m2 - df_amortization.loc[1,'Total Payment']):,.0f} €")
     with column222:
         tile = column222.container(height="content", border=True)
         #tile.metric(label="Eigenkapital Yield", value=f"📈{(df_amortization.loc[1,'Total Payment'] / (price * eigen / 100) *100):,.1f} %")
