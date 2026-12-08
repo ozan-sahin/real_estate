@@ -25,8 +25,9 @@ with column1:
     gebaude_wert_anteil = st.number_input('Gebäudewertanteil [%]', value=85)
 
     st.subheader("Rent Income Parameters")
-    price_per_m2 = st.number_input('Price [€/m2]', value=12.0)
-    rent_income_ = st.number_input('Monthly Rent Income', value=price_per_m2*65)
+    price_per_m2 = st.number_input('Price [€/m2]', value=14.0)
+    area = st.number_input('Area [m2]', value=150.0)
+    rent_income_ = st.number_input('Monthly Rent Income', value=price_per_m2*area)
 
 # Total cost including additional fees
 total_cost = price * (1 + (grunderwerb + notar + grundbuch + provision) / 100)
