@@ -14,18 +14,18 @@ with column1:
     notar = st.number_input('Notarkosten [%]', value=1.5)
     grundbuch = st.number_input('Grundbucheintrag [%]', value=0.5)
     provision = st.number_input('Maklerprovision [%]', value=3.57)
-    price = st.number_input('Real Estate Price', value=170000)
-    eigen = st.number_input('Eigenkapital [%]', value=20.0)
+    price = st.number_input('Real Estate Price', value=500000)
+    eigen = st.number_input('Eigenkapital [%]', value=10.0)
 
-    zinsen = st.number_input('Zinssatz [%/year]', value=3.94)
-    tilgung = st.number_input('Tilgungssatz [%/year]', value=3.0)
-    years = st.number_input('Years', value=5, key=int)
+    zinsen = st.number_input('Zinssatz [%/year]', value=3.90)
+    tilgung = st.number_input('Tilgungssatz [%/year]', value=2.0)
+    years = st.number_input('Years', value=10, key=int)
 
     st.subheader("Tax")
     gebaude_wert_anteil = st.number_input('Gebäudewertanteil [%]', value=85)
 
     st.subheader("Rent Income Parameters")
-    price_per_m2 = st.number_input('Price [€/m2]', value=14.5)
+    price_per_m2 = st.number_input('Price [€/m2]', value=12.0)
     rent_income_ = st.number_input('Monthly Rent Income', value=price_per_m2*65)
 
 # Total cost including additional fees
