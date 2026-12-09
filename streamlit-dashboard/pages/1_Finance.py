@@ -261,7 +261,7 @@ st.dataframe(
         {"Position": "Garage – Herstellungskosten", "Berechnung": f"{nhk_garage:,.0f} × {garage_flaeche:,.0f} × {baupreisindex:.3f}", "Wert (€)": round(aktuelle_hk_garage)},
         {"Position": "Garage – nach Alterswertminderung", "Berechnung": f"{alterswertminderung:.2%} depreciation", "Wert (€)": round(sachwert_garage)},
     ],
-    use_container_width=True,
+    width=True,
     hide_index=True
 )
 
