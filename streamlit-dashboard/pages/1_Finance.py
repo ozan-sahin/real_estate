@@ -175,44 +175,46 @@ GESAMTLEBEN = 80
 
 st.subheader("1. Property parameters")
 
+col1, col2 = st.columns(2)
+
 c1, c2, c3 = st.columns(3)
 
-with c1:
-    bodenwert_m2 = st.number_input("Bodenwert (€/m²)", min_value=0.0, value=660.0, step=10.0)
-    grundstueck = st.number_input("Grundstücksfläche (m²)", min_value=0.0, value=488.0, step=10.0)
-
-with c2:
-    herstellungsjahr = st.number_input(
-        "Herstellungsjahr", min_value=1800,
-        max_value=pd.Timestamp.now().year,
-        value=1981, step=1
-    )
-    wohnflaeche = st.number_input("Wohnfläche Haus (m²)", min_value=0.0, value=136.0, step=5.0)
-
-with c3:
-    garage_flaeche = st.number_input("Garage (m²)", min_value=0.0, value=22.0, step=5.0)
-    ask_price = st.number_input(
-        "Angebotspreis / Kaufpreis (€)",
-        min_value=0.0,
-        value=400000.0,
-        step=5000.0,
-        format="%.0f"
-    )
-
-st.divider()
+with col1:
+    with c1:
+        bodenwert_m2 = st.number_input("Bodenwert (€/m²)", min_value=0.0, value=660.0, step=10.0)
+        grundstueck = st.number_input("Grundstücksfläche (m²)", min_value=0.0, value=488.0, step=10.0)
+    
+    with c2:
+        herstellungsjahr = st.number_input(
+            "Herstellungsjahr", min_value=1800,
+            max_value=pd.Timestamp.now().year,
+            value=1981, step=1
+        )
+        wohnflaeche = st.number_input("Wohnfläche Haus (m²)", min_value=0.0, value=136.0, step=5.0)
+    
+    with c3:
+        garage_flaeche = st.number_input("Garage (m²)", min_value=0.0, value=22.0, step=5.0)
+        ask_price = st.number_input(
+            "Angebotspreis / Kaufpreis (€)",
+            min_value=0.0,
+            value=400000.0,
+            step=5000.0,
+            format="%.0f"
+        )
 
 st.subheader("2. Valuation assumptions")
 
 c1, c2, c3 = st.columns(3)
 
-with c1:
-    nhk_haus = st.number_input("NHK Haus (€/m² BGF)", value=865.0, step=10.0)
-
-with c2:
-    nhk_garage = st.number_input("NHK Garage (€/m²)", value=365.0, step=10.0)
-
-with c3:
-    baupreisindex = st.number_input("Baupreisindex", value=1.896, step=0.001, format="%.3f")
+with col2:
+    with c1:
+        nhk_haus = st.number_input("NHK Haus (€/m² BGF)", value=865.0, step=10.0)
+    
+    with c2:
+        nhk_garage = st.number_input("NHK Garage (€/m²)", value=365.0, step=10.0)
+    
+    with c3:
+        baupreisindex = st.number_input("Baupreisindex", value=1.896, step=0.001, format="%.3f")
 
 # -----------------------------
 # Calculations
@@ -240,11 +242,17 @@ differenz_pct = (differenz / soll_sachwert * 100) if soll_sachwert > 0 else 0
 # -----------------------------
 st.subheader("3. Valuation results")
 
-c1, c2, c3 = st.columns(3)
+c1, c2, c3, c4 = st.columns(4)
 
 c1.metric("Grundstückswert", f"€{bodenwert:,.0f}")
 c2.metric("Gebäudesachwert", f"€{sachwert_haus + sachwert_garage:,.0f}")
 c3.metric("Soll-Sachwert", f"€{soll_sachwert:,.0f}")
+c4.metric(
+    "Difference",
+    f"€{differenz:,.0f}",
+    delta=f"{differenz_pct:+.1f}%",
+    delta_color="inverse"
+)
 
 st.markdown("### Detailed breakdown")
 
