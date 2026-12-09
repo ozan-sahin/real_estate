@@ -239,13 +239,15 @@ differenz_pct = (differenz / soll_sachwert * 100) if soll_sachwert > 0 else 0
 # -----------------------------
 st.subheader("3. Valuation results")
 
-c1, c2, c3, c4, c5 = st.columns(5)
+c1, c2, c3, c4, c5, c6, c7 = st.columns(7)
 
 c1.metric("Grundstückswert", f"€{bodenwert:,.0f}")
 c2.metric("Gebäudesachwert", f"€{sachwert_haus + sachwert_garage:,.0f}")
 c3.metric("Soll-Sachwert", f"€{soll_sachwert:,.0f}")
-c4.metric("Ask Preis", f"€{ask_price:,.0f}")
-c5.metric(
+c4.metric("Soll Preis pro m^2", f"{preis_pro_m2:,.0f} €/m2"
+c5.metric("Ask Preis", f"€{ask_price:,.0f}")
+c6.metric("Ask Preis pro m^2", f"{(ask_preis/wohnflaeche):,.0f} €/m2"
+c7.metric(
     "Difference",
     f"€{differenz:,.0f}",
     delta=f"{differenz_pct:+.1f}%",
