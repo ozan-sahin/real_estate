@@ -217,7 +217,7 @@ with c3:
 # -----------------------------
 # Calculations
 # -----------------------------
-age = datetime.now().year - int(herstellungsjahr)
+age = pd.Timestamp.now().year - int(herstellungsjahr)
 alterswertminderung = min(age / GESAMTLEBEN, 1.0)
 
 bodenwert = bodenwert_m2 * grundstueck
