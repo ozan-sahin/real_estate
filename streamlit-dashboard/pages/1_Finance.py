@@ -173,12 +173,11 @@ NHK_GARAGE = 365
 BAUPREISINDEX = 1.896
 GESAMTLEBEN = 80
 
-st.subheader("1. Property parameters")
-
 col1, col2 = st.columns(2)
 
 with col1:
     c1, c2, c3 = st.columns(3)
+    st.subheader("1. Property parameters")
     with c1:
         bodenwert_m2 = st.number_input("Bodenwert (€/m²)", min_value=0.0, value=660.0, step=10.0)
         grundstueck = st.number_input("Grundstücksfläche (m²)", min_value=0.0, value=488.0, step=10.0)
@@ -201,10 +200,9 @@ with col1:
             format="%.0f"
         )
 
-st.subheader("2. Valuation assumptions")
-
 with col2:
     c1, c2, c3 = st.columns(3)
+    st.subheader("2. Valuation assumptions")
     with c1:
         nhk_haus = st.number_input("NHK Haus (€/m² BGF)", value=865.0, step=10.0)
     
