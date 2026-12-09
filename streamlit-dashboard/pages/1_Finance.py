@@ -177,9 +177,8 @@ st.subheader("1. Property parameters")
 
 col1, col2 = st.columns(2)
 
-c1, c2, c3 = st.columns(3)
-
 with col1:
+    c1, c2, c3 = st.columns(3)
     with c1:
         bodenwert_m2 = st.number_input("Bodenwert (€/m²)", min_value=0.0, value=660.0, step=10.0)
         grundstueck = st.number_input("Grundstücksfläche (m²)", min_value=0.0, value=488.0, step=10.0)
@@ -204,9 +203,8 @@ with col1:
 
 st.subheader("2. Valuation assumptions")
 
-c1, c2, c3 = st.columns(3)
-
 with col2:
+    c1, c2, c3 = st.columns(3)
     with c1:
         nhk_haus = st.number_input("NHK Haus (€/m² BGF)", value=865.0, step=10.0)
     
@@ -242,12 +240,13 @@ differenz_pct = (differenz / soll_sachwert * 100) if soll_sachwert > 0 else 0
 # -----------------------------
 st.subheader("3. Valuation results")
 
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3, c4, c5 = st.columns(5)
 
 c1.metric("Grundstückswert", f"€{bodenwert:,.0f}")
 c2.metric("Gebäudesachwert", f"€{sachwert_haus + sachwert_garage:,.0f}")
 c3.metric("Soll-Sachwert", f"€{soll_sachwert:,.0f}")
-c4.metric(
+c4.metric("Ask Preis", f"€{ask_price:,.0f}")
+c5.metric(
     "Difference",
     f"€{differenz:,.0f}",
     delta=f"{differenz_pct:+.1f}%",
