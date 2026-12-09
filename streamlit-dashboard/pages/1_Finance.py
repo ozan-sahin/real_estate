@@ -165,33 +165,108 @@ with column3:
     column3.plotly_chart(fig3, width="stretch")
 
 
-# st.subheader("Income Statement")
+#-------
+st.caption("German property valuation – simplified Sachwertverfahren")
 
-# salary = 100000
-# try:
-#     rent_income = round(65*price_per_m2 * 12)
-# except ValueError:
-#     rent_income = 0
-# interest_cost = df_amortization['Interest'].iloc[:12].sum()
-# amortization_cost = (gebaude_wert_anteil*price/ 100 * 0.025)
-# laufende_kosten = 0
+NHK_HAUS = 865
+NHK_GARAGE = 365
+BAUPREISINDEX = 1.896
+GESAMTLEBEN = 80
 
-# tax = (salary + rent_income - interest_cost - amortization_cost) * (0.43)
-# earnings_after_tax = (salary + rent_income - interest_cost - amortization_cost) * (1-0.43)
+st.subheader("1. Property parameters")
 
-# figX = go.Figure(go.Waterfall(
-#     name="20", orientation="v",
-#     measure=["relative", "relative", "total", "relative", "relative", "total", "relative", "total"],
-#     x=["Salary", "Rent income", "Net income", "Interest payment",  \
-#        "Amortisation", "Profit before tax", "Income Tax", "Profit after tax"],
-#     textposition="outside",
-#     text=[f"+{salary:.0f}", f"+{rent_income:.0f}", f"{(salary+rent_income):.0f}",  \
-#           f"-{interest_cost:.0f}", f"-{amortization_cost:.0f}", "Profit before tax", f"-{tax:.0f}", f"{earnings_after_tax:.0f}"],
-#     y=[salary, rent_income, 0, interest_cost*-1, amortization_cost*-1, 0 , tax*-1 , 0],
-#     connector={"line": {"color": "rgb(63, 63, 63)"}},
-# ))
+c1, c2, c3 = st.columns(3)
 
-# st.plotly_chart(figX)
+with c1:
+    bodenwert_m2 = st.number_input("Bodenwert (€/m²)", min_value=0.0, value=660.0, step=10.0)
+    grundstueck = st.number_input("Grundstücksfläche (m²)", min_value=0.0, value=488.0, step=10.0)
+
+with c2:
+    herstellungsjahr = st.number_input(
+        "Herstellungsjahr", min_value=1800,
+        max_value=datetime.now().year,
+        value=1981, step=1
+    )
+    wohnflaeche = st.number_input("Wohnfläche Haus (m²)", min_value=0.0, value=136.0, step=5.0)
+
+with c3:
+    garage_flaeche = st.number_input("Garage (m²)", min_value=0.0, value=22.0, step=5.0)
+    ask_price = st.number_input(
+        "Angebotspreis / Kaufpreis (€)",
+        min_value=0.0,
+        value=400000.0,
+        step=5000.0,
+        format="%.0f"
+    )
+
+st.divider()
+
+st.subheader("2. Valuation assumptions")
+
+c1, c2, c3 = st.columns(3)
+
+with c1:
+    nhk_haus = st.number_input("NHK Haus (€/m² BGF)", value=865.0, step=10.0)
+
+with c2:
+    nhk_garage = st.number_input("NHK Garage (€/m²)", value=365.0, step=10.0)
+
+with c3:
+    baupreisindex = st.number_input("Baupreisindex", value=1.896, step=0.001, format="%.3f")
+
+# -----------------------------
+# Calculations
+# -----------------------------
+age = datetime.now().year - int(herstellungsjahr)
+alterswertminderung = min(age / GESAMTLEBEN, 1.0)
+
+bodenwert = bodenwert_m2 * grundstueck
+
+hk_haus = nhk_haus * wohnflaeche
+aktuelle_hk_haus = hk_haus * baupreisindex
+sachwert_haus = aktuelle_hk_haus * (1 - alterswertminderung)
+
+hk_garage = nhk_garage * garage_flaeche
+aktuelle_hk_garage = hk_garage * baupreisindex
+sachwert_garage = aktuelle_hk_garage * (1 - alterswertminderung)
+
+soll_sachwert = bodenwert + sachwert_haus + sachwert_garage
+
+preis_pro_m2 = soll_sachwert / wohnflaeche if wohnflaeche > 0 else 0
+
+differenz = ask_price - soll_sachwert
+differenz_pct = (differenz / soll_sachwert * 100) if soll_sachwert > 0 else 0
+# Results
+# -----------------------------
+st.subheader("3. Valuation results")
+
+c1, c2, c3 = st.columns(3)
+
+c1.metric("Grundstückswert", f"€{bodenwert:,.0f}")
+c2.metric("Gebäudesachwert", f"€{sachwert_haus + sachwert_garage:,.0f}")
+c3.metric("Soll-Sachwert", f"€{soll_sachwert:,.0f}")
+
+st.markdown("### Detailed breakdown")
+
+st.dataframe(
+    [
+        {"Position": "Bodenwert", "Berechnung": f"{bodenwert_m2:,.0f} × {grundstueck:,.0f}", "Wert (€)": round(bodenwert)},
+        {"Position": "Haus – Herstellungskosten", "Berechnung": f"{nhk_haus:,.0f} × {wohnflaeche:,.0f} × {baupreisindex:.3f}", "Wert (€)": round(aktuelle_hk_haus)},
+        {"Position": "Haus – nach Alterswertminderung", "Berechnung": f"{alterswertminderung:.2%} depreciation", "Wert (€)": round(sachwert_haus)},
+        {"Position": "Garage – Herstellungskosten", "Berechnung": f"{nhk_garage:,.0f} × {garage_flaeche:,.0f} × {baupreisindex:.3f}", "Wert (€)": round(aktuelle_hk_garage)},
+        {"Position": "Garage – nach Alterswertminderung", "Berechnung": f"{alterswertminderung:.2%} depreciation", "Wert (€)": round(sachwert_garage)},
+    ],
+    use_container_width=True,
+    hide_index=True
+)
+
+st.caption(
+    f"Gebäudealter: {age} Jahre | "
+    f"Alterswertminderung: {alterswertminderung:.2%} | "
+    f"Restnutzungsdauer: {max(0, GESAMTLEBEN-age)} Jahre"
+)
+
+st.divider()
 
 #-------
 st.subheader("Income statement with bank loan")
