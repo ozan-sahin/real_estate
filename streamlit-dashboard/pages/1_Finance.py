@@ -184,7 +184,7 @@ with c1:
 with c2:
     herstellungsjahr = st.number_input(
         "Herstellungsjahr", min_value=1800,
-        max_value=datetime.now().year,
+        max_value=pd.Timestamp.now().year,
         value=1981, step=1
     )
     wohnflaeche = st.number_input("Wohnfläche Haus (m²)", min_value=0.0, value=136.0, step=5.0)
