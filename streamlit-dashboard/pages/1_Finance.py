@@ -364,7 +364,7 @@ with tab1:
                 "Wert (€)": round(soll_sachwert)
             }
         ],
-        use_container_width=True,
+        width='stretch',
         hide_index=True
     )
 
@@ -472,7 +472,7 @@ with tab2:
             {"Position": "Bodenwert", "Wert (€)": round(bodenwert)},
             {"Position": "Soll-Ertragswert", "Wert (€)": round(ertragswert)}
         ],
-        use_container_width=True,
+        width='stretch',
         hide_index=True
     )
 
@@ -602,7 +602,7 @@ with tab3:
                 "Adjusted €/m²": round(vergleichswert)
             }
         ],
-        use_container_width=True,
+        width='stretch',
         hide_index=True
     )
 
