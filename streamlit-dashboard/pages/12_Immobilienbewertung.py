@@ -404,7 +404,7 @@ with tab_overview:
             (bars + labels + rule + rule_label)
             .properties(height=170)
             .configure_view(strokeWidth=0)
-            .configure(background="#FFFFFF")
+            .configure(background="#0083B8")
         )
         st.altair_chart(chart, width="stretch")
 
