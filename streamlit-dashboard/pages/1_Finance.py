@@ -164,7 +164,7 @@ fig3.update_layout(
 with column3:
     column3.plotly_chart(fig3, width="stretch")
 
-
+'''
 #-------
 st.caption("German property valuation – simplified Sachwertverfahren")
 
@@ -275,7 +275,7 @@ st.caption(
 )
 
 st.divider()
-
+'''
 #-------
 
 import streamlit as st
