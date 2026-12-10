@@ -277,6 +277,461 @@ st.caption(
 st.divider()
 
 #-------
+
+import streamlit as st
+import pandas as pd
+
+# =========================================================
+# CONFIGURATION
+# =========================================================
+
+st.caption("German property valuation – ImmoWertV simplified dashboard")
+
+GESAMTLEBEN = 80
+
+# =========================================================
+# 1. SHARED PROPERTY PARAMETERS
+# =========================================================
+
+st.header("Property information")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.subheader("1. Property parameters")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        bodenwert_m2 = st.number_input(
+            "Bodenwert (€/m²)", min_value=0.0,
+            value=660.0, step=10.0
+        )
+        grundstueck = st.number_input(
+            "Grundstücksfläche (m²)", min_value=0.0,
+            value=488.0, step=10.0
+        )
+
+    with c2:
+        herstellungsjahr = st.number_input(
+            "Herstellungsjahr", min_value=1800,
+            max_value=pd.Timestamp.now().year,
+            value=1981, step=1
+        )
+        wohnflaeche = st.number_input(
+            "Wohnfläche Haus (m²)", min_value=0.0,
+            value=136.0, step=5.0
+        )
+
+    with c3:
+        garage_flaeche = st.number_input(
+            "Garage (m²)", min_value=0.0,
+            value=22.0, step=5.0
+        )
+        ask_price = st.number_input(
+            "Angebotspreis / Kaufpreis (€)",
+            min_value=0.0, value=400000.0,
+            step=5000.0, format="%.0f"
+        )
+
+with col2:
+    st.subheader("2. Building assumptions")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        nhk_haus = st.number_input(
+            "NHK Haus (€/m²)", value=865.0, step=10.0
+        )
+
+    with c2:
+        nhk_garage = st.number_input(
+            "NHK Garage (€/m²)", value=365.0, step=10.0
+        )
+
+    with c3:
+        baupreisindex = st.number_input(
+            "Baupreisindex", value=1.896,
+            step=0.001, format="%.3f"
+        )
+
+# =========================================================
+# 2. SHARED CALCULATIONS
+# =========================================================
+
+age = pd.Timestamp.now().year - int(herstellungsjahr)
+
+alterswertminderung = min(age / GESAMTLEBEN, 1.0)
+
+restnutzungsdauer_default = max(1, GESAMTLEBEN - age)
+
+bodenwert = bodenwert_m2 * grundstueck
+
+# =========================================================
+# 3. VALUATION TABS
+# =========================================================
+
+tab1, tab2, tab3 = st.tabs([
+    "Sachwertverfahren",
+    "Ertragswertverfahren",
+    "Vergleichswertverfahren"
+])
+
+# =========================================================
+# TAB 1 – SACHWERTVERFAHREN
+# =========================================================
+
+with tab1:
+
+    st.caption("German property valuation – simplified Sachwertverfahren")
+
+    st.subheader("Valuation assumptions")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        st.metric("Gebäudealter", f"{age} Jahre")
+
+    with c2:
+        st.metric("Alterswertminderung", f"{alterswertminderung:.2%}")
+
+    with c3:
+        st.metric("Restnutzungsdauer", f"{max(0, GESAMTLEBEN-age)} Jahre")
+
+    # Building calculations
+
+    hk_haus = nhk_haus * wohnflaeche
+    aktuelle_hk_haus = hk_haus * baupreisindex
+    sachwert_haus = aktuelle_hk_haus * (1 - alterswertminderung)
+
+    hk_garage = nhk_garage * garage_flaeche
+    aktuelle_hk_garage = hk_garage * baupreisindex
+    sachwert_garage = aktuelle_hk_garage * (1 - alterswertminderung)
+
+    soll_sachwert = bodenwert + sachwert_haus + sachwert_garage
+
+    preis_pro_m2 = (
+        soll_sachwert / wohnflaeche if wohnflaeche > 0 else 0
+    )
+
+    differenz = ask_price - soll_sachwert
+    differenz_pct = (
+        differenz / soll_sachwert * 100 if soll_sachwert > 0 else 0
+    )
+
+    # Results
+
+    st.subheader("Valuation results")
+
+    c1, c2, c3, c4, c5, c6, c7 = st.columns(7)
+
+    c1.metric("Grundstückswert", f"€{bodenwert:,.0f}")
+    c2.metric("Gebäudesachwert", f"€{sachwert_haus+sachwert_garage:,.0f}")
+    c3.metric("Soll-Sachwert", f"€{soll_sachwert:,.0f}")
+    c4.metric("Soll €/m²", f"{preis_pro_m2:,.0f}")
+    c5.metric("Ask Preis", f"€{ask_price:,.0f}")
+    c6.metric(
+        "Ask €/m²",
+        f"€{ask_price/wohnflaeche:,.0f}" if wohnflaeche > 0 else "N/A"
+    )
+    c7.metric(
+        "Difference",
+        f"€{differenz:,.0f}",
+        delta=f"{differenz_pct:+.1f}%",
+        delta_color="inverse"
+    )
+
+    st.markdown("### Detailed breakdown")
+
+    st.dataframe(
+        [
+            {
+                "Position": "Bodenwert",
+                "Berechnung": f"{bodenwert_m2:,.0f} × {grundstueck:,.0f}",
+                "Wert (€)": round(bodenwert)
+            },
+            {
+                "Position": "Haus – Herstellungskosten",
+                "Berechnung": f"{nhk_haus:,.0f} × {wohnflaeche:,.0f} × {baupreisindex:.3f}",
+                "Wert (€)": round(aktuelle_hk_haus)
+            },
+            {
+                "Position": "Haus – nach Alterswertminderung",
+                "Berechnung": f"{alterswertminderung:.2%} depreciation",
+                "Wert (€)": round(sachwert_haus)
+            },
+            {
+                "Position": "Garage – Herstellungskosten",
+                "Berechnung": f"{nhk_garage:,.0f} × {garage_flaeche:,.0f} × {baupreisindex:.3f}",
+                "Wert (€)": round(aktuelle_hk_garage)
+            },
+            {
+                "Position": "Garage – nach Alterswertminderung",
+                "Berechnung": f"{alterswertminderung:.2%} depreciation",
+                "Wert (€)": round(sachwert_garage)
+            },
+            {
+                "Position": "Gesamt-Sachwert",
+                "Berechnung": "Bodenwert + Gebäude + Garage",
+                "Wert (€)": round(soll_sachwert)
+            }
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# =========================================================
+# TAB 2 – ERTRAGSWERTVERFAHREN
+# =========================================================
+
+with tab2:
+
+    st.caption("German property valuation – simplified Ertragswertverfahren")
+
+    st.subheader("Valuation assumptions")
+
+    c1, c2 = st.columns(2)
+
+    with c1:
+        monatliche_miete = st.number_input(
+            "Monthly net cold rent (€)",
+            min_value=0.0, value=1200.0, step=50.0,
+            key="ew_miete"
+        )
+
+        bewirtschaftungskosten = st.number_input(
+            "Annual Bewirtschaftungskosten (€)",
+            min_value=0.0, value=2000.0, step=100.0,
+            key="ew_kosten"
+        )
+
+    with c2:
+        liegenschaftszins = st.number_input(
+            "Liegenschaftszinssatz (%)",
+            min_value=0.1, value=3.5, step=0.1,
+            key="ew_zins"
+        )
+
+        restnutzungsdauer = st.number_input(
+            "Restnutzungsdauer (years)",
+            min_value=1, value=int(restnutzungsdauer_default),
+            step=1, key="ew_rnd"
+        )
+
+    # Calculations
+
+    jahresmiete = monatliche_miete * 12
+
+    reinertrag = jahresmiete - bewirtschaftungskosten
+
+    liegenschaftszins_decimal = liegenschaftszins / 100
+
+    bodenwertverzinsung = bodenwert * liegenschaftszins_decimal
+
+    gebaeudereinertrag = reinertrag - bodenwertverzinsung
+
+    barwertfaktor = (
+        (1 - (1 + liegenschaftszins_decimal) ** -restnutzungsdauer)
+        / liegenschaftszins_decimal
+    )
+
+    gebaeudeertragswert = gebaeudereinertrag * barwertfaktor
+
+    ertragswert = bodenwert + gebaeudeertragswert
+
+    ertragswert_m2 = (
+        ertragswert / wohnflaeche if wohnflaeche > 0 else 0
+    )
+
+    ertragswert_diff = ask_price - ertragswert
+
+    ertragswert_diff_pct = (
+        ertragswert_diff / ertragswert * 100
+        if ertragswert > 0 else 0
+    )
+
+    # Results
+
+    st.subheader("Valuation results")
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+
+    c1.metric("Bodenwert", f"€{bodenwert:,.0f}")
+    c2.metric("Jahresmiete", f"€{jahresmiete:,.0f}")
+    c3.metric("Gebäudeertragswert", f"€{gebaeudeertragswert:,.0f}")
+    c4.metric("Soll-Ertragswert", f"€{ertragswert:,.0f}")
+    c5.metric(
+        "Difference",
+        f"€{ertragswert_diff:,.0f}",
+        delta=f"{ertragswert_diff_pct:+.1f}%",
+        delta_color="inverse"
+    )
+
+    st.metric("Ertragswert pro m²", f"€{ertragswert_m2:,.0f}")
+
+    st.markdown("### Detailed breakdown")
+
+    st.dataframe(
+        [
+            {"Position": "Annual rental income", "Wert (€)": round(jahresmiete)},
+            {"Position": "Bewirtschaftungskosten", "Wert (€)": round(-bewirtschaftungskosten)},
+            {"Position": "Reinertrag", "Wert (€)": round(reinertrag)},
+            {"Position": "Bodenwertverzinsung", "Wert (€)": round(-bodenwertverzinsung)},
+            {"Position": "Gebäudereinertrag", "Wert (€)": round(gebaeudereinertrag)},
+            {"Position": "Barwertfaktor", "Wert (€)": round(barwertfaktor, 3)},
+            {"Position": "Gebäudeertragswert", "Wert (€)": round(gebaeudeertragswert)},
+            {"Position": "Bodenwert", "Wert (€)": round(bodenwert)},
+            {"Position": "Soll-Ertragswert", "Wert (€)": round(ertragswert)}
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# =========================================================
+# TAB 3 – VERGLEICHSWERTVERFAHREN
+# =========================================================
+
+with tab3:
+
+    st.caption("German property valuation – simplified Vergleichswertverfahren")
+
+    st.subheader("Comparable properties")
+
+    st.info(
+        "Enter actual transaction prices per m² of comparable properties. "
+        "Adjustments account for differences relative to the property being valued."
+    )
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        vergleich_1 = st.number_input(
+            "Comparable 1 (€/m²)",
+            min_value=0.0, value=3500.0, step=50.0,
+            key="vw_1"
+        )
+
+        anpassung_1 = st.number_input(
+            "Adjustment 1 (%)",
+            value=0.0, step=1.0, key="vwa_1"
+        )
+
+    with c2:
+        vergleich_2 = st.number_input(
+            "Comparable 2 (€/m²)",
+            min_value=0.0, value=3700.0, step=50.0,
+            key="vw_2"
+        )
+
+        anpassung_2 = st.number_input(
+            "Adjustment 2 (%)",
+            value=0.0, step=1.0, key="vwa_2"
+        )
+
+    with c3:
+        vergleich_3 = st.number_input(
+            "Comparable 3 (€/m²)",
+            min_value=0.0, value=3400.0, step=50.0,
+            key="vw_3"
+        )
+
+        anpassung_3 = st.number_input(
+            "Adjustment 3 (%)",
+            value=0.0, step=1.0, key="vwa_3"
+        )
+
+    # Calculations
+
+    vergleichswerte = [
+        vergleich_1 * (1 + anpassung_1 / 100) if vergleich_1 > 0 else 0,
+        vergleich_2 * (1 + anpassung_2 / 100) if vergleich_2 > 0 else 0,
+        vergleich_3 * (1 + anpassung_3 / 100) if vergleich_3 > 0 else 0
+    ]
+
+    gueltige_werte = [x for x in vergleichswerte if x > 0]
+
+    durchschnitt_vergleich = (
+        sum(gueltige_werte) / len(gueltige_werte)
+        if gueltige_werte else 0
+    )
+
+    vergleichswert = durchschnitt_vergleich * wohnflaeche
+
+    vergleich_diff = ask_price - vergleichswert
+
+    vergleich_diff_pct = (
+        vergleich_diff / vergleichswert * 100
+        if vergleichswert > 0 else 0
+    )
+
+    # Results
+
+    st.subheader("Valuation results")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric("Average €/m²", f"€{durchschnitt_vergleich:,.0f}")
+    c2.metric("Wohnfläche", f"{wohnflaeche:,.0f} m²")
+    c3.metric("Soll-Vergleichswert", f"€{vergleichswert:,.0f}")
+    c4.metric(
+        "Difference",
+        f"€{vergleich_diff:,.0f}",
+        delta=f"{vergleich_diff_pct:+.1f}%",
+        delta_color="inverse"
+    )
+
+    st.markdown("### Detailed breakdown")
+
+    st.dataframe(
+        [
+            {
+                "Property": f"Comparable {i+1}",
+                "Original €/m²": values,
+                "Adjustment (%)": adjustments,
+                "Adjusted €/m²": round(adjusted)
+            }
+            for i, (values, adjustments, adjusted) in enumerate(
+                zip(
+                    [vergleich_1, vergleich_2, vergleich_3],
+                    [anpassung_1, anpassung_2, anpassung_3],
+                    vergleichswerte
+                )
+            )
+            if values > 0
+        ] + [
+            {
+                "Property": "Average",
+                "Original €/m²": None,
+                "Adjustment (%)": None,
+                "Adjusted €/m²": round(durchschnitt_vergleich)
+            },
+            {
+                "Property": "Total property value",
+                "Original €/m²": None,
+                "Adjustment (%)": None,
+                "Adjusted €/m²": round(vergleichswert)
+            }
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
+
+# =========================================================
+# END
+# =========================================================
+
+st.divider()
+
+st.caption(
+    "All three methods are simplified analytical estimates, "
+    "not complete ImmoWertV-compliant Verkehrswertermittlungen."
+)
+
+
+#-------
+
 st.subheader("Income statement with bank loan")
 
 rent_income = round(65 * price_per_m2 * 12)
