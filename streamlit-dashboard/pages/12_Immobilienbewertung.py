@@ -1,0 +1,538 @@
+import pandas as pd
+import altair as alt
+import streamlit as st
+
+# =========================================================
+# PAGE CONFIG
+# =========================================================
+
+st.set_page_config(
+    page_title="Immobilienbewertung",
+    page_icon="🏠",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+GESAMTLEBEN = 80
+FAIR_BAND_PCT = 5.0  # asking price within ±5% of value counts as "fair"
+
+INK = "#14213D"
+BLUE = "#1F4E8C"
+SLATE = "#5B6577"
+LINE = "#DDE2EA"
+GOOD = "#1B7F5C"
+BAD = "#B3382C"
+NEUTRAL = "#8A93A3"
+
+# =========================================================
+# STYLING
+# =========================================================
+
+st.markdown(
+    f"""
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+    html, body, [class*="css"], .stMarkdown, button, input, label {{
+        font-family: 'IBM Plex Sans', -apple-system, 'Segoe UI', sans-serif;
+    }}
+    .stApp {{ background: #F4F6F9; }}
+    #MainMenu, footer {{ visibility: hidden; }}
+    header[data-testid="stHeader"] {{ background: transparent; }}
+    .block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1280px; }}
+
+    section[data-testid="stSidebar"] {{
+        background: #FFFFFF;
+        border-right: 1px solid {LINE};
+    }}
+    section[data-testid="stSidebar"] .block-container {{ padding-top: 1.5rem; }}
+    section[data-testid="stSidebar"] details {{
+        border: 1px solid {LINE}; border-radius: 8px; background: #FBFCFD;
+    }}
+
+    .page-title {{
+        font-size: 1.75rem; font-weight: 600; color: {INK};
+        letter-spacing: -0.01em; margin: 0;
+    }}
+    .page-sub {{ color: {SLATE}; font-size: 0.95rem; margin: 0.25rem 0 1.5rem 0; }}
+
+    .section-title {{
+        font-size: 1.05rem; font-weight: 600; color: {INK};
+        margin: 1.75rem 0 0.75rem 0;
+    }}
+
+    .card {{
+        background: #FFFFFF; border: 1px solid {LINE}; border-radius: 10px;
+        padding: 1rem 1.15rem; height: 100%;
+    }}
+    .card .label {{ color: {SLATE}; font-size: 0.82rem; margin-bottom: 0.35rem; }}
+    .card .value {{
+        color: {INK}; font-size: 1.55rem; font-weight: 600;
+        font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+    }}
+    .card .sub {{
+        font-size: 0.82rem; margin-top: 0.3rem; color: {SLATE};
+        font-variant-numeric: tabular-nums;
+    }}
+    .card.accent {{ border-left: 4px solid {BLUE}; }}
+    .card.good {{ border-left: 4px solid {GOOD}; }}
+    .card.bad {{ border-left: 4px solid {BAD}; }}
+    .card.neutral {{ border-left: 4px solid {NEUTRAL}; }}
+    .tone-good {{ color: {GOOD}; font-weight: 500; }}
+    .tone-bad {{ color: {BAD}; font-weight: 500; }}
+    .tone-neutral {{ color: {SLATE}; font-weight: 500; }}
+
+    .verdict {{
+        border-radius: 10px; padding: 1.1rem 1.35rem; margin-bottom: 1.25rem;
+        border: 1px solid; display: flex; justify-content: space-between;
+        align-items: center; gap: 1.5rem; flex-wrap: wrap;
+    }}
+    .verdict.good {{ background: #EAF5F0; border-color: #BFDDD0; }}
+    .verdict.bad {{ background: #FBEDEB; border-color: #EBC6C1; }}
+    .verdict.neutral {{ background: #EEF1F6; border-color: {LINE}; }}
+    .verdict .headline {{ font-size: 1.15rem; font-weight: 600; color: {INK}; }}
+    .verdict .detail {{ color: {SLATE}; font-size: 0.9rem; margin-top: 0.2rem; }}
+    .verdict .figure {{
+        font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums;
+        text-align: right;
+    }}
+    .verdict.good .figure {{ color: {GOOD}; }}
+    .verdict.bad .figure {{ color: {BAD}; }}
+    .verdict.neutral .figure {{ color: {SLATE}; }}
+    .verdict .figure small {{
+        display: block; font-size: 0.8rem; font-weight: 400; color: {SLATE};
+    }}
+
+    table.tbl {{
+        width: 100%; border-collapse: collapse; background: #FFFFFF;
+        border: 1px solid {LINE}; border-radius: 10px; overflow: hidden;
+        font-size: 0.9rem;
+    }}
+    table.tbl th {{
+        text-align: left; font-weight: 500; color: {SLATE}; background: #F8F9FB;
+        padding: 0.65rem 1rem; border-bottom: 1px solid {LINE}; font-size: 0.82rem;
+    }}
+    table.tbl th.num, table.tbl td.num {{
+        text-align: right; font-variant-numeric: tabular-nums;
+    }}
+    table.tbl td {{
+        padding: 0.6rem 1rem; border-bottom: 1px solid #EEF1F5; color: {INK};
+    }}
+    table.tbl td.calc {{ color: {SLATE}; font-size: 0.84rem; }}
+    table.tbl tr.sub td {{ background: #FAFBFC; font-weight: 500; }}
+    table.tbl tr.total td {{
+        background: #EEF3FA; font-weight: 600; border-bottom: none;
+        border-top: 1px solid {LINE};
+    }}
+    table.tbl tr:last-child td {{ border-bottom: none; }}
+
+    button[data-baseweb="tab"] {{ font-size: 0.95rem; font-weight: 500; }}
+    div[data-baseweb="tab-list"] {{ gap: 0.5rem; border-bottom: 1px solid {LINE}; }}
+
+    .note {{ color: {SLATE}; font-size: 0.82rem; margin-top: 0.75rem; line-height: 1.5; }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# =========================================================
+# HELPERS
+# =========================================================
+
+
+def eur(x: float, decimals: int = 0) -> str:
+    """German-style currency: €1.234.567"""
+    if x < 0:
+        return "−" + eur(-x, decimals)
+    s = f"{x:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"€{s}"
+
+
+def num(x: float, decimals: int = 0) -> str:
+    s = f"{x:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return s
+
+
+def tone_for(diff_pct: float) -> str:
+    """Asking price above value = unfavourable for a buyer."""
+    if diff_pct > FAIR_BAND_PCT:
+        return "bad"
+    if diff_pct < -FAIR_BAND_PCT:
+        return "good"
+    return "neutral"
+
+
+def card(label: str, value: str, sub: str = "", style: str = "") -> str:
+    sub_html = f'<div class="sub">{sub}</div>' if sub else ""
+    return (
+        f'<div class="card {style}"><div class="label">{label}</div>'
+        f'<div class="value">{value}</div>{sub_html}</div>'
+    )
+
+
+def diff_sub(diff: float, diff_pct: float) -> str:
+    tone = tone_for(diff_pct)
+    direction = "above value" if diff > 0 else "below value"
+    sign = "+" if diff >= 0 else ""
+    return (
+        f'<span class="tone-{tone}">{sign}{diff_pct:.1f}%</span> '
+        f"({eur(diff)} {direction})"
+    )
+
+
+def cards_row(cards: list[str]) -> None:
+    cols = st.columns(len(cards))
+    for col, html in zip(cols, cards):
+        col.markdown(html, unsafe_allow_html=True)
+
+
+def section(title: str) -> None:
+    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
+
+
+def breakdown_table(rows: list[tuple], headers=("Position", "Calculation", "Amount")) -> None:
+    """rows: (label, calc, amount_str, kind) with kind in '', 'sub', 'total'."""
+    body = ""
+    for label, calc, amount, kind in rows:
+        body += (
+            f'<tr class="{kind}"><td>{label}</td>'
+            f'<td class="calc">{calc}</td><td class="num">{amount}</td></tr>'
+        )
+    head = (
+        f"<tr><th>{headers[0]}</th><th>{headers[1]}</th>"
+        f'<th class="num">{headers[2]}</th></tr>'
+    )
+    st.markdown(f'<table class="tbl">{head}{body}</table>', unsafe_allow_html=True)
+
+
+def verdict_banner(value: float, label: str) -> None:
+    diff = ask_price - value
+    pct = diff / value * 100 if value > 0 else 0
+    tone = tone_for(pct)
+    if tone == "bad":
+        headline = "Asking price is above the estimated value"
+    elif tone == "good":
+        headline = "Asking price is below the estimated value"
+    else:
+        headline = f"Asking price is within ±{FAIR_BAND_PCT:.0f}% of the estimated value"
+    sign = "+" if diff >= 0 else ""
+    st.markdown(
+        f"""
+        <div class="verdict {tone}">
+            <div>
+                <div class="headline">{headline}</div>
+                <div class="detail">Asking price {eur(ask_price)} compared with {label} {eur(value)}</div>
+            </div>
+            <div class="figure">{sign}{pct:.1f}%<small>{eur(diff)}</small></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# =========================================================
+# SIDEBAR – ALL INPUTS
+# =========================================================
+
+with st.sidebar:
+    st.markdown(f"<div class='page-title' style='font-size:1.2rem'>Inputs</div>", unsafe_allow_html=True)
+    st.markdown("<div class='page-sub' style='margin-bottom:1rem'>Adjust the assumptions; results update instantly.</div>", unsafe_allow_html=True)
+
+    with st.expander("Property", expanded=True):
+        ask_price = st.number_input(
+            "Asking price (€)", min_value=0.0, value=400000.0, step=5000.0, format="%.0f"
+        )
+        herstellungsjahr = st.number_input(
+            "Year built", min_value=1800, max_value=pd.Timestamp.now().year,
+            value=1981, step=1,
+        )
+        a, b = st.columns(2)
+        wohnflaeche = a.number_input("Living area (m²)", min_value=0.0, value=136.0, step=5.0)
+        garage_flaeche = b.number_input("Garage (m²)", min_value=0.0, value=22.0, step=5.0)
+        a, b = st.columns(2)
+        grundstueck = a.number_input("Plot (m²)", min_value=0.0, value=488.0, step=10.0)
+        bodenwert_m2 = b.number_input("Land value (€/m²)", min_value=0.0, value=660.0, step=10.0)
+
+    with st.expander("Sachwert assumptions"):
+        nhk_haus = st.number_input("NHK house (€/m²)", value=865.0, step=10.0)
+        nhk_garage = st.number_input("NHK garage (€/m²)", value=365.0, step=10.0)
+        baupreisindex = st.number_input("Construction price index", value=1.896, step=0.001, format="%.3f")
+
+    age = pd.Timestamp.now().year - int(herstellungsjahr)
+    restnutzungsdauer_default = max(1, GESAMTLEBEN - age)
+
+    with st.expander("Ertragswert assumptions"):
+        monatliche_miete = st.number_input("Net cold rent (€/month)", min_value=0.0, value=1200.0, step=50.0)
+        bewirtschaftungskosten = st.number_input("Operating costs (€/year)", min_value=0.0, value=2000.0, step=100.0)
+        liegenschaftszins = st.number_input("Liegenschaftszinssatz (%)", min_value=0.1, value=3.5, step=0.1)
+        restnutzungsdauer = st.number_input(
+            "Remaining useful life (years)", min_value=1,
+            value=int(restnutzungsdauer_default), step=1,
+        )
+
+    with st.expander("Vergleichswert assumptions"):
+        vergleich = []
+        defaults = [3500.0, 3700.0, 3400.0]
+        for i in range(3):
+            a, b = st.columns([3, 2])
+            p = a.number_input(f"Comparable {i + 1} (€/m²)", min_value=0.0, value=defaults[i], step=50.0, key=f"vw_{i}")
+            adj = b.number_input("Adj. (%)", value=0.0, step=1.0, key=f"vwa_{i}")
+            vergleich.append((p, adj))
+
+# =========================================================
+# CALCULATIONS
+# =========================================================
+
+alterswertminderung = min(age / GESAMTLEBEN, 1.0)
+bodenwert = bodenwert_m2 * grundstueck
+
+# Sachwert
+hk_haus = nhk_haus * wohnflaeche
+aktuelle_hk_haus = hk_haus * baupreisindex
+sachwert_haus = aktuelle_hk_haus * (1 - alterswertminderung)
+
+hk_garage = nhk_garage * garage_flaeche
+aktuelle_hk_garage = hk_garage * baupreisindex
+sachwert_garage = aktuelle_hk_garage * (1 - alterswertminderung)
+
+soll_sachwert = bodenwert + sachwert_haus + sachwert_garage
+sachwert_m2 = soll_sachwert / wohnflaeche if wohnflaeche > 0 else 0
+sachwert_diff = ask_price - soll_sachwert
+sachwert_diff_pct = sachwert_diff / soll_sachwert * 100 if soll_sachwert > 0 else 0
+
+# Ertragswert
+jahresmiete = monatliche_miete * 12
+reinertrag = jahresmiete - bewirtschaftungskosten
+
+
+def ertragswert_at(zins_pct: float):
+    z = zins_pct / 100
+    bw_verz = bodenwert * z
+    gebaeude_rein = reinertrag - bw_verz
+    faktor = (1 - (1 + z) ** -restnutzungsdauer) / z
+    return bw_verz, gebaeude_rein, faktor, gebaeude_rein * faktor, bodenwert + gebaeude_rein * faktor
+
+
+(bodenwertverzinsung, gebaeudereinertrag, barwertfaktor,
+ gebaeudeertragswert, ertragswert) = ertragswert_at(liegenschaftszins)
+ertragswert_m2 = ertragswert / wohnflaeche if wohnflaeche > 0 else 0
+ertragswert_diff = ask_price - ertragswert
+ertragswert_diff_pct = ertragswert_diff / ertragswert * 100 if ertragswert > 0 else 0
+
+# Vergleichswert
+vergleichswerte = [p * (1 + adj / 100) if p > 0 else 0 for p, adj in vergleich]
+gueltige = [x for x in vergleichswerte if x > 0]
+durchschnitt_vergleich = sum(gueltige) / len(gueltige) if gueltige else 0
+vergleichswert = durchschnitt_vergleich * wohnflaeche
+vergleich_diff = ask_price - vergleichswert
+vergleich_diff_pct = vergleich_diff / vergleichswert * 100 if vergleichswert > 0 else 0
+
+methods = {
+    "Sachwert": soll_sachwert,
+    "Ertragswert": ertragswert,
+    "Vergleichswert": vergleichswert,
+}
+
+# =========================================================
+# HEADER
+# =========================================================
+
+st.markdown('<h1 class="page-title">Property valuation</h1>', unsafe_allow_html=True)
+st.markdown(
+    '<p class="page-sub">Simplified ImmoWertV analysis using the Sachwert, Ertragswert '
+    "and Vergleichswert methods</p>",
+    unsafe_allow_html=True,
+)
+
+tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
+    ["Overview", "Sachwertverfahren", "Ertragswertverfahren", "Vergleichswertverfahren"]
+)
+
+# =========================================================
+# OVERVIEW
+# =========================================================
+
+with tab_overview:
+    included = st.multiselect(
+        "Methods included in the blended value",
+        options=list(methods.keys()),
+        default=list(methods.keys()),
+    )
+    included_values = [methods[m] for m in included if methods[m] > 0]
+    blended = sum(included_values) / len(included_values) if included_values else 0
+
+    if blended > 0:
+        verdict_banner(blended, "blended value")
+    else:
+        st.info("Select at least one method with a positive value to see the comparison.")
+
+    cards_row([
+        card("Asking price", eur(ask_price),
+             f"{eur(ask_price / wohnflaeche)}/m²" if wohnflaeche > 0 else "", "accent"),
+        card("Sachwert", eur(soll_sachwert), diff_sub(sachwert_diff, sachwert_diff_pct),
+             tone_for(sachwert_diff_pct)),
+        card("Ertragswert", eur(ertragswert), diff_sub(ertragswert_diff, ertragswert_diff_pct),
+             tone_for(ertragswert_diff_pct)),
+        card("Vergleichswert", eur(vergleichswert), diff_sub(vergleich_diff, vergleich_diff_pct),
+             tone_for(vergleich_diff_pct)),
+    ])
+
+    section("Valuation methods compared with asking price")
+
+    chart_df = pd.DataFrame(
+        [{"Method": k, "Value": v, "Type": "Valuation"} for k, v in methods.items() if v > 0]
+    )
+    if not chart_df.empty:
+        base = alt.Chart(chart_df).encode(
+            y=alt.Y("Method:N", sort=list(methods.keys()), title=None,
+                    axis=alt.Axis(labelFontSize=13, labelColor=INK, ticks=False, domain=False)),
+        )
+        bars = base.mark_bar(size=26, color=BLUE, cornerRadiusEnd=3).encode(
+            x=alt.X("Value:Q", title=None, axis=alt.Axis(format=",.0f", grid=True, gridColor="#E8ECF1", domain=False, labelColor=SLATE)),
+            tooltip=[alt.Tooltip("Method:N"), alt.Tooltip("Value:Q", format=",.0f", title="Value (€)")],
+        )
+        labels = base.mark_text(align="left", dx=6, color=INK, fontSize=12).encode(
+            x="Value:Q",
+            text=alt.Text("Value:Q", format=",.0f"),
+        )
+        rule = alt.Chart(pd.DataFrame({"Ask": [ask_price]})).mark_rule(
+            color=BAD, strokeDash=[6, 4], strokeWidth=2
+        ).encode(x="Ask:Q")
+        rule_label = alt.Chart(pd.DataFrame({"Ask": [ask_price], "t": ["Asking price"]})).mark_text(
+            align="left", dx=5, dy=-6, baseline="bottom", color=BAD, fontSize=12, fontWeight=600
+        ).encode(x="Ask:Q", y=alt.value(0), text="t:N")
+
+        chart = (
+            (bars + labels + rule + rule_label)
+            .properties(height=170)
+            .configure_view(strokeWidth=0)
+            .configure(background="#FFFFFF")
+        )
+        st.altair_chart(chart, width="stretch")
+
+    section("Summary")
+    summary_rows = []
+    for name, val in methods.items():
+        d = ask_price - val
+        p = d / val * 100 if val > 0 else 0
+        per_m2 = f"{eur(val / wohnflaeche)}/m²" if wohnflaeche > 0 else "–"
+        summary_rows.append((name, per_m2, eur(val) + f" &nbsp;<span class='tone-{tone_for(p)}'>({p:+.1f}%)</span>", ""))
+    if blended > 0:
+        bd = ask_price - blended
+        bp = bd / blended * 100
+        summary_rows.append((
+            "Blended value", f"{len(included_values)} method(s), equal weight",
+            eur(blended) + f" &nbsp;<span class='tone-{tone_for(bp)}'>({bp:+.1f}%)</span>", "total",
+        ))
+    breakdown_table(summary_rows, headers=("Method", "Per m² living area", "Value (difference to asking price)"))
+    st.markdown(
+        f'<div class="note">Difference = asking price relative to value. A positive figure means '
+        f"the asking price is higher than the estimate. Values within ±{FAIR_BAND_PCT:.0f}% are "
+        f"treated as fair. This is a simplified model and not a formal appraisal (Verkehrswertgutachten).</div>",
+        unsafe_allow_html=True,
+    )
+
+# =========================================================
+# SACHWERT
+# =========================================================
+
+with tab_sach:
+    verdict_banner(soll_sachwert, "Sachwert")
+
+    cards_row([
+        card("Building age", f"{age} years", f"Year built {int(herstellungsjahr)}"),
+        card("Depreciation", f"{alterswertminderung:.1%}", f"Linear over {GESAMTLEBEN} years"),
+        card("Remaining useful life", f"{max(0, GESAMTLEBEN - age)} years"),
+        card("Sachwert per m²", eur(sachwert_m2), "Living area basis"),
+    ])
+
+    section("Breakdown")
+    breakdown_table([
+        ("Land value", f"{num(bodenwert_m2)} €/m² × {num(grundstueck)} m²", eur(bodenwert), ""),
+        ("House – replacement cost",
+         f"{num(nhk_haus)} €/m² × {num(wohnflaeche)} m² × {baupreisindex:.3f}", eur(aktuelle_hk_haus), ""),
+        ("House – after depreciation", f"− {alterswertminderung:.1%}", eur(sachwert_haus), "sub"),
+        ("Garage – replacement cost",
+         f"{num(nhk_garage)} €/m² × {num(garage_flaeche)} m² × {baupreisindex:.3f}", eur(aktuelle_hk_garage), ""),
+        ("Garage – after depreciation", f"− {alterswertminderung:.1%}", eur(sachwert_garage), "sub"),
+        ("Sachwert", "Land + house + garage", eur(soll_sachwert), "total"),
+    ])
+
+# =========================================================
+# ERTRAGSWERT
+# =========================================================
+
+with tab_ertrag:
+    verdict_banner(ertragswert, "Ertragswert")
+
+    cards_row([
+        card("Annual rent", eur(jahresmiete), f"{eur(monatliche_miete)} per month"),
+        card("Net income (Reinertrag)", eur(reinertrag), "After operating costs"),
+        card("Building income value", eur(gebaeudeertragswert), f"Annuity factor {barwertfaktor:.3f}"),
+        card("Ertragswert per m²", eur(ertragswert_m2), "Living area basis"),
+    ])
+
+    section("Breakdown")
+    breakdown_table([
+        ("Annual rental income", f"{eur(monatliche_miete)} × 12", eur(jahresmiete), ""),
+        ("Operating costs", "Per year", eur(-bewirtschaftungskosten), ""),
+        ("Net income (Reinertrag)", "", eur(reinertrag), "sub"),
+        ("Interest on land value", f"{eur(bodenwert)} × {liegenschaftszins:.2f}%", eur(-bodenwertverzinsung), ""),
+        ("Building net income", "", eur(gebaeudereinertrag), "sub"),
+        ("Annuity factor", f"{restnutzungsdauer} years at {liegenschaftszins:.2f}%", f"{barwertfaktor:.3f}", ""),
+        ("Building income value", "Building net income × factor", eur(gebaeudeertragswert), ""),
+        ("Land value", "", eur(bodenwert), ""),
+        ("Ertragswert", "Building income value + land value", eur(ertragswert), "total"),
+    ])
+
+    section("Sensitivity to the Liegenschaftszinssatz")
+    steps = [liegenschaftszins + d for d in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+    sens_rows = []
+    for z in steps:
+        if z <= 0:
+            continue
+        v = ertragswert_at(z)[4]
+        d = ask_price - v
+        p = d / v * 100 if v > 0 else 0
+        marker = " (current)" if abs(z - liegenschaftszins) < 1e-9 else ""
+        sens_rows.append((
+            f"{z:.2f}%{marker}", eur(v),
+            f"<span class='tone-{tone_for(p)}'>{p:+.1f}%</span>",
+            "sub" if marker else "",
+        ))
+    breakdown_table(sens_rows, headers=("Interest rate", "Ertragswert", "Asking price vs value"))
+    st.markdown(
+        '<div class="note">The Ertragswert reacts strongly to the interest rate and the remaining '
+        "useful life. Check both against the local Gutachterausschuss data.</div>",
+        unsafe_allow_html=True,
+    )
+
+# =========================================================
+# VERGLEICHSWERT
+# =========================================================
+
+with tab_vergleich:
+    verdict_banner(vergleichswert, "Vergleichswert") if vergleichswert > 0 else st.info(
+        "Enter at least one comparable price per m² in the sidebar."
+    )
+
+    cards_row([
+        card("Average adjusted price", f"{eur(durchschnitt_vergleich)}/m²", f"{len(gueltige)} comparable(s)"),
+        card("Living area", f"{num(wohnflaeche)} m²"),
+        card("Vergleichswert", eur(vergleichswert), diff_sub(vergleich_diff, vergleich_diff_pct),
+             tone_for(vergleich_diff_pct) if vergleichswert > 0 else ""),
+    ])
+
+    section("Comparable properties")
+    rows = []
+    for i, ((p, adj), adjusted) in enumerate(zip(vergleich, vergleichswerte)):
+        if p > 0:
+            rows.append((f"Comparable {i + 1}", f"{eur(p)}/m² {adj:+.1f}%", f"{eur(adjusted)}/m²", ""))
+    rows.append(("Average", "Mean of adjusted prices", f"{eur(durchschnitt_vergleich)}/m²", "sub"))
+    rows.append(("Vergleichswert", f"{eur(durchschnitt_vergleich)}/m² × {num(wohnflaeche)} m²", eur(vergleichswert), "total"))
+    breakdown_table(rows, headers=("Property", "Transaction price and adjustment", "Adjusted value"))
+    st.markdown(
+        '<div class="note">Use actual transaction prices. Adjustments account for differences in '
+        "location, condition, size and year of construction relative to the property being valued.</div>",
+        unsafe_allow_html=True,
+    )
