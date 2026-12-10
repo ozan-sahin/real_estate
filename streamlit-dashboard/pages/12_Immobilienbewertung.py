@@ -16,13 +16,15 @@ st.set_page_config(
 GESAMTLEBEN = 80
 FAIR_BAND_PCT = 5.0  # asking price within ±5% of value counts as "fair"
 
-INK = "#14213D"
-BLUE = "#1F4E8C"
-SLATE = "#5B6577"
-LINE = "#DDE2EA"
-GOOD = "#1B7F5C"
-BAD = "#B3382C"
-NEUTRAL = "#8A93A3"
+INK = "#FFFFFF"        # main text
+BLUE = "#E694FF"       # accent (matches primaryColor)
+SLATE = "#B8D4E8"      # secondary text
+LINE = "#2A6489"       # borders and gridlines
+SURFACE = "#08284A"    # card and table background
+SURFACE_HEAD = "#0C3560"
+GOOD = "#5DE0A6"
+BAD = "#FF8A80"
+NEUTRAL = "#8FB8D4"
 
 # =========================================================
 # STYLING
@@ -36,18 +38,14 @@ st.markdown(
     html, body, [class*="css"], .stMarkdown, button, input, label {{
         font-family: 'IBM Plex Sans', -apple-system, 'Segoe UI', sans-serif;
     }}
-    .stApp {{ background: #F4F6F9; }}
     #MainMenu, footer {{ visibility: hidden; }}
     header[data-testid="stHeader"] {{ background: transparent; }}
     .block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1280px; }}
 
-    section[data-testid="stSidebar"] {{
-        background: #FFFFFF;
-        border-right: 1px solid {LINE};
-    }}
     section[data-testid="stSidebar"] .block-container {{ padding-top: 1.5rem; }}
     section[data-testid="stSidebar"] details {{
-        border: 1px solid {LINE}; border-radius: 8px; background: #FBFCFD;
+        border: 1px solid rgba(255,255,255,0.35); border-radius: 8px;
+        background: rgba(0,23,43,0.28);
     }}
 
     .page-title {{
@@ -62,7 +60,7 @@ st.markdown(
     }}
 
     .card {{
-        background: #FFFFFF; border: 1px solid {LINE}; border-radius: 10px;
+        background: {SURFACE}; border: 1px solid {LINE}; border-radius: 10px;
         padding: 1rem 1.15rem; height: 100%;
     }}
     .card .label {{ color: {SLATE}; font-size: 0.82rem; margin-bottom: 0.35rem; }}
@@ -87,9 +85,9 @@ st.markdown(
         border: 1px solid; display: flex; justify-content: space-between;
         align-items: center; gap: 1.5rem; flex-wrap: wrap;
     }}
-    .verdict.good {{ background: #EAF5F0; border-color: #BFDDD0; }}
-    .verdict.bad {{ background: #FBEDEB; border-color: #EBC6C1; }}
-    .verdict.neutral {{ background: #EEF1F6; border-color: {LINE}; }}
+    .verdict.good {{ background: rgba(93,224,166,0.12); border-color: rgba(93,224,166,0.5); }}
+    .verdict.bad {{ background: rgba(255,138,128,0.12); border-color: rgba(255,138,128,0.5); }}
+    .verdict.neutral {{ background: rgba(255,255,255,0.06); border-color: {LINE}; }}
     .verdict .headline {{ font-size: 1.15rem; font-weight: 600; color: {INK}; }}
     .verdict .detail {{ color: {SLATE}; font-size: 0.9rem; margin-top: 0.2rem; }}
     .verdict .figure {{
@@ -104,24 +102,24 @@ st.markdown(
     }}
 
     table.tbl {{
-        width: 100%; border-collapse: collapse; background: #FFFFFF;
+        width: 100%; border-collapse: collapse; background: {SURFACE};
         border: 1px solid {LINE}; border-radius: 10px; overflow: hidden;
         font-size: 0.9rem;
     }}
     table.tbl th {{
-        text-align: left; font-weight: 500; color: {SLATE}; background: #F8F9FB;
+        text-align: left; font-weight: 500; color: {SLATE}; background: {SURFACE_HEAD};
         padding: 0.65rem 1rem; border-bottom: 1px solid {LINE}; font-size: 0.82rem;
     }}
     table.tbl th.num, table.tbl td.num {{
         text-align: right; font-variant-numeric: tabular-nums;
     }}
     table.tbl td {{
-        padding: 0.6rem 1rem; border-bottom: 1px solid #EEF1F5; color: {INK};
+        padding: 0.6rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); color: {INK};
     }}
     table.tbl td.calc {{ color: {SLATE}; font-size: 0.84rem; }}
-    table.tbl tr.sub td {{ background: #FAFBFC; font-weight: 500; }}
+    table.tbl tr.sub td {{ background: rgba(255,255,255,0.05); font-weight: 500; }}
     table.tbl tr.total td {{
-        background: #EEF3FA; font-weight: 600; border-bottom: none;
+        background: rgba(230,148,255,0.16); font-weight: 600; border-bottom: none;
         border-top: 1px solid {LINE};
     }}
     table.tbl tr:last-child td {{ border-bottom: none; }}
