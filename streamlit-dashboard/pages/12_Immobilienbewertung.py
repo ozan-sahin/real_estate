@@ -457,7 +457,8 @@ with tab_sach:
         ("Garage – replacement cost",
          f"{num(nhk_garage)} €/m² × {num(garage_flaeche)} m² × {baupreisindex:.3f}", eur(aktuelle_hk_garage), ""),
         ("Garage – after depreciation", f"− {alterswertminderung:.1%}", eur(sachwert_garage), "sub"),
-        ("Sachwert", "Land + house + garage", eur(soll_sachwert), "total"),
+        ("Provisional Sachwert", "Land + house + garage", eur(vorlaeufiger_sachwert), "sub"),
+        ("Sachwert", f"Provisional Sachwert × Sachwertfaktor {sachwertfaktor:.2f}", eur(soll_sachwert), "total"),
     ])
 
 # =========================================================
