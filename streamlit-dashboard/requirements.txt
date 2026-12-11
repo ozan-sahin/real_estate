@@ -6,3 +6,4 @@ matplotlib
 sqlalchemy
 st-gsheets-connection
 geopy
+pyarrow>=18
