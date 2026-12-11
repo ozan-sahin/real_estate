@@ -255,6 +255,7 @@ with st.sidebar:
         nhk_haus = st.number_input("NHK house (€/m²)", value=865.0, step=10.0)
         nhk_garage = st.number_input("NHK garage (€/m²)", value=365.0, step=10.0)
         baupreisindex = st.number_input("Construction price index", value=1.896, step=0.001, format="%.3f")
+        sachwertfaktor = st.number_input("Sachwertfaktor", min_value=0.0, value=1.00, step=0.01, format="%.2f")
 
     age = pd.Timestamp.now().year - int(herstellungsjahr)
     restnutzungsdauer_default = max(1, GESAMTLEBEN - age)
@@ -293,7 +294,8 @@ hk_garage = nhk_garage * garage_flaeche
 aktuelle_hk_garage = hk_garage * baupreisindex
 sachwert_garage = aktuelle_hk_garage * (1 - alterswertminderung)
 
-soll_sachwert = bodenwert + sachwert_haus + sachwert_garage
+vorlaeufiger_sachwert = bodenwert + sachwert_haus + sachwert_garage
+soll_sachwert = vorlaeufiger_sachwert * sachwertfaktor
 sachwert_m2 = soll_sachwert / wohnflaeche if wohnflaeche > 0 else 0
 sachwert_diff = ask_price - soll_sachwert
 sachwert_diff_pct = sachwert_diff / soll_sachwert * 100 if soll_sachwert > 0 else 0
@@ -441,7 +443,9 @@ with tab_sach:
         card("Building age", f"{age} years", f"Year built {int(herstellungsjahr)}"),
         card("Depreciation", f"{alterswertminderung:.1%}", f"Linear over {GESAMTLEBEN} years"),
         card("Remaining useful life", f"{max(0, GESAMTLEBEN - age)} years"),
-        card("Sachwert per m²", eur(sachwert_m2), "Living area basis"),
+        card("Provisional Sachwert", "Land + house + garage", eur(vorlaeufiger_sachwert), "sub"),
+        card("Sachwert", f"× Sachwertfaktor {sachwertfaktor:.2f}", eur(soll_sachwert), ""),
+        
     ])
 
     section("Breakdown")
