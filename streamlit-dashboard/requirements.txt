@@ -1,9 +1,9 @@
 streamlit
 pandas
-numpy==1.26.4
+numpy
 plotly
 matplotlib
 sqlalchemy
 st-gsheets-connection
 geopy
-pyarrow>=18
+pyarrow
