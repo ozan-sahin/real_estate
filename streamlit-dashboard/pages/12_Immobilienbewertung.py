@@ -420,11 +420,18 @@ if address.strip():
 
         # keep only real BRW zones and real IMRW layers
         brw_hits = [h for h in loc_boden if has_value(h["current_brw"])]
-        imrw_hits = []
-        for it in loc_immo:
-            r = pick_row(list(it["rows"]), ["immobilienrichtwert", "richtwert"])
-            if r and has_value(r[2]):
-                imrw_hits.append(it)
+        
+        IMRW_WORDS = ["immobilienrichtwert", "imrw", "richtwert"]
+
+        def is_imrw(it) -> bool:
+            if any(w in str(it["layerName"]).lower() for w in IMRW_WORDS):
+                return True
+            return any(
+                any(w in str(k).lower() for w in IMRW_WORDS) and has_value(v)
+                for k, v in it["rows"]
+            )
+
+        imrw_hits = [it for it in loc_immo if is_imrw(it)]
 
         col_b, col_i = st.columns(2, gap="large")
 
