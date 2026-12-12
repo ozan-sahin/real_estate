@@ -256,7 +256,15 @@ def imrw_main(rows):
     if r:
         return r
     return (0, rows[0][0], rows[0][1]) if rows else (0, "Value", "–")
-
+    
+def is_imrw(it) -> bool:
+    if any(w in str(it["layerName"]).lower() for w in IMRW_WORDS):
+        return True
+    return any(
+        any(w in str(k).lower() for w in IMRW_WORDS) and has_value(v)
+        for k, v in it["rows"]
+    )
+    
 def per_m2(v) -> str:
     s = str(v).strip()
     if not has_value(s):
