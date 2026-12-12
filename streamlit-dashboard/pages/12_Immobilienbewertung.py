@@ -445,21 +445,11 @@ if address.strip():
 
         # keep only real BRW zones and real IMRW layers
         brw_hits = [h for h in loc_boden if has_value(h["current_brw"])]
-        
-        IMRW_WORDS = ["immobilienrichtwert", "imrw", "richtwert"]
-
-        def is_imrw(it) -> bool:
-            if any(w in str(it["layerName"]).lower() for w in IMRW_WORDS):
-                return True
-            return any(
-                any(w in str(k).lower() for w in IMRW_WORDS) and has_value(v)
-                for k, v in it["rows"]
-            )
-
         imrw_hits = [it for it in loc_immo if is_imrw(it)]
 
         col_b, col_i = st.columns(2, gap="large")
 
+        # ---------------- Bodenrichtwert ----------------
         with col_b:
             subtitle("Bodenrichtwert")
             if not brw_hits:
@@ -490,6 +480,7 @@ if address.strip():
                 with st.expander("Raw BORIS attributes"):
                     st.json(h["raw"])
 
+        # ---------------- Immobilienrichtwerte ----------------
         with col_i:
             subtitle("Immobilienrichtwerte")
             if loc_immo_err:
@@ -497,6 +488,10 @@ if address.strip():
             elif not imrw_hits:
                 st.warning("No Immobilienrichtwert found at this point.")
             else:
+                def imrw_value(it):
+                    v = get_field(list(it["rows"]), "IMRW")
+                    return v if v is not None else imrw_main(it["rows"])[2]
+
                 jdx = 0
                 if len(imrw_hits) > 1:
                     jdx = st.selectbox(
@@ -506,31 +501,20 @@ if address.strip():
                 item = imrw_hits[jdx]
                 rows = list(item["rows"])
 
-                main = imrw_main(rows)
-                used = {main[0]}
-                date = pick_row(rows, ["stichtag", "datum", "stand"], skip=used)
-                if date:
-                    used.add(date[0])
-                else:
-                    i2 = next((i for i in range(len(rows)) if i not in used), None)
-                    if i2 is not None:
-                        date = (i2, rows[i2][0], rows[i2][1])
-                        used.add(i2)
+                name_irw = get_field(rows, "NAME_IRW")
+                ortst = get_field(rows, "ORTST")
 
                 cards_row([
-                    card(esc(main[1]), esc(main[2]), esc(item["layerName"]), "accent"),
-                    card(esc(date[1]), esc(date[2])) if date else card("Reference date", "–"),
+                    card("IMRW", esc(per_m2(imrw_value(item))), style="accent"),
+                    card("NAME_IRW", esc(name_irw) if name_irw is not None else "–"),
                 ])
                 spacer()
-                rest = [r for i, r in enumerate(rows) if i not in used]
-                if rest:
-                    info_table(rest[:4])
-
-            with st.expander("Debug: raw Immobilienrichtwerte"):
-                st.write(f"{len(loc_immo)} layer(s) returned, {len(imrw_hits)} kept")
-                for it in loc_immo:
-                    st.write(it["layerName"])
-                    st.json(list(it["rows"]))
+                info_table([
+                    ("ORTST", ortst if ortst is not None else "–"),
+                    ("Layer name", pretty_layer(item["layerName"])),
+                ])
+                with st.expander("All Immobilienrichtwert attributes"):
+                    info_table(rows, headers=("Field", "Value"))
 # ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
