@@ -427,11 +427,19 @@ with st.sidebar:
         )
 
     with st.expander("Vergleichswert assumptions"):
+        # push the IMRW into all three comparables whenever the IMRW changes
+        if st.session_state.get("vw_imrw_seen") != imrw_input:
+            for i in range(3):
+                st.session_state[f"vw_{i}"] = imrw_input
+            st.session_state["vw_imrw_seen"] = imrw_input
+
         vergleich = []
-        defaults = [3500.0, 3700.0, 3400.0]
         for i in range(3):
             a, b = st.columns([3, 2])
-            p = a.number_input(f"Comparable {i + 1} (€/m²)", min_value=0.0, value=defaults[i], step=50.0, key=f"vw_{i}")
+            p = a.number_input(
+                f"Comparable {i + 1} (€/m²)", min_value=0.0, step=50.0,
+                format="%.0f", key=f"vw_{i}",
+            )
             adj = b.number_input("Adj. (%)", value=0.0, step=1.0, key=f"vwa_{i}")
             vergleich.append((p, adj))
 
