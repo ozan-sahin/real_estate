@@ -503,7 +503,7 @@ st.markdown(
 
 # ----
 if address.strip():
-    section("Location values")
+
     if loc_error:
         st.error(f"Lookup failed: {loc_error}")
     elif loc_geo is None:
