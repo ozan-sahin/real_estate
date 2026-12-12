@@ -249,39 +249,6 @@ with st.sidebar:
         # ----
         address = st.text_input("Address or ZIP code",
                         placeholder="e.g. Bataverstraße 10, 41462 Neuss or 40213")
-        if address.strip():
-            try:
-                with st.spinner("Looking up Bodenrichtwert…"):
-                    geo, hits = lookup_brw(address)
-                if geo is None:
-                    st.warning("Address not found.")
-                else:
-                    if geo["zip_only"]:
-                        st.info("ZIP only: using the centre of the postcode area, "
-                                "so the zone may not match your plot. A street address is more accurate.")
-                    if not hits:
-                        st.warning("No Bodenrichtwert found at this point (outside NRW or no zone).")
-                    else:
-                        idx = 0
-                        if len(hits) > 1:
-                            idx = st.selectbox("Zone", range(len(hits)),
-                                               format_func=lambda i: f'{hits[i]["layerName"]} – {hits[i]["current_brw"]}')
-                        h = hits[idx]
-                        st.markdown("#### Bodenrichtwert information")
-                        c1, c2, c3 = st.columns(3)
-                        c1.metric("Current BRW", h["current_brw"])
-                        c2.metric("Tax reference BRW", h["tax_brw"])
-                        c3.metric("Reference date", h["reference_date"])
-                        c4, c5, c6 = st.columns(3)
-                        c4.metric("Land category", h["land_category"])
-                        c5.metric("Development status", h["development_status"])
-                        c6.metric("Reference depth", h["reference_depth"])
-                        st.caption(f'📍 {h["location"]}')
-                        with st.expander("Raw BORIS attributes (for debugging)"):
-                            st.json(h["raw"])
-            except requests.RequestException as e:
-                st.error(f"Lookup failed: {e}")
-        # ----
         ask_price = st.number_input(
             "Asking price (€)", min_value=0.0, value=400000.0, step=5000.0, format="%.0f"
         )
@@ -388,6 +355,41 @@ st.markdown(
     "and Vergleichswert methods</p>",
     unsafe_allow_html=True,
 )
+
+# ----
+if address.strip():
+    try:
+        with st.spinner("Looking up Bodenrichtwert…"):
+            geo, hits = lookup_brw(address)
+        if geo is None:
+            st.warning("Address not found.")
+        else:
+            if geo["zip_only"]:
+                st.info("ZIP only: using the centre of the postcode area, "
+                        "so the zone may not match your plot. A street address is more accurate.")
+            if not hits:
+                st.warning("No Bodenrichtwert found at this point (outside NRW or no zone).")
+            else:
+                idx = 0
+                if len(hits) > 1:
+                    idx = st.selectbox("Zone", range(len(hits)),
+                                       format_func=lambda i: f'{hits[i]["layerName"]} – {hits[i]["current_brw"]}')
+                h = hits[idx]
+                st.markdown("#### Bodenrichtwert information")
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Current BRW", h["current_brw"])
+                c2.metric("Tax reference BRW", h["tax_brw"])
+                c3.metric("Reference date", h["reference_date"])
+                c4, c5, c6 = st.columns(3)
+                c4.metric("Land category", h["land_category"])
+                c5.metric("Development status", h["development_status"])
+                c6.metric("Reference depth", h["reference_depth"])
+                st.caption(f'📍 {h["location"]}')
+                with st.expander("Raw BORIS attributes (for debugging)"):
+                    st.json(h["raw"])
+    except requests.RequestException as e:
+        st.error(f"Lookup failed: {e}")
+# ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
     ["Overview", "Sachwertverfahren", "Ertragswertverfahren", "Vergleichswertverfahren"]
