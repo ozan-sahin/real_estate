@@ -4,6 +4,7 @@ import streamlit as st
 import brw
 import html
 import requests
+import re
 
 # =========================================================
 # PAGE CONFIG
@@ -203,7 +204,21 @@ def cards_row(cards: list[str]) -> None:
 def section(title: str) -> None:
     st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
 
-
+def parse_number(v):
+    """'1.000 €/m²' -> 1000.0, '3000' -> 3000.0, '1.234,50' -> 1234.5; None if no number."""
+    m = re.search(r"\d[\d.,]*", str(v))
+    if not m:
+        return None
+    s = m.group(0).rstrip(".,")
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+        s = s.replace(".", "")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+        
 def breakdown_table(rows: list[tuple], headers=("Position", "Calculation", "Amount")) -> None:
     """rows: (label, calc, amount_str, kind) with kind in '', 'sub', 'total'."""
     body = ""
