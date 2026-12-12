@@ -14,13 +14,15 @@ MAPSERVER = "https://www.gis.nrw.de/arcgis/rest/services/immobilien/"
 
 SERVICES = {
     "boden": {
+        "mode": "identify",
         "url": MAPSERVER + "boris_nw_bodenrichtwerte_current/MapServer/identify",
         "layers": "visible:21,18,15,12,9,6,3,0",
     },
     "immo": {
-        "url": MAPSERVER + "boris_nw_immobilienrichtwerte_current/MapServer/identify",
-        "layers": "all",          # replace with the value from your browser capture
-        "layer_defs": None,       # e.g. "0:hist = 'false'"
+        "mode": "query",
+        "url": MAPSERVER + "boris_nw_immobilienrichtwerte_current/MapServer",
+        "layer_id": None,   # <- fill in from the network tab: .../MapServer/<ID>/query
+        "where": "hist = 'false'",
     },
 }
 
@@ -197,4 +199,98 @@ def parse_brw(response: dict, geo: dict | None = None) -> list[dict]:
             "location": location,
             "raw": a,
         })
+    return out
+
+def _point(lat, lon):
+    x, y = latlon_to_utm32(lat, lon)
+    return x, y, json.dumps({"x": x, "y": y, "spatialReference": {"wkid": 25832}})
+
+
+def _identify(cfg, lat, lon, layers, half_extent_m, tolerance, timeout):
+    x, y, geom = _point(lat, lon)
+    h = half_extent_m
+    data = {
+        "geometry": geom,
+        "geometryType": "esriGeometryPoint",
+        "tolerance": tolerance,
+        "mapExtent": json.dumps({"spatialReference": {"wkid": 25832},
+                                 "xmin": x - h, "ymin": y - h,
+                                 "xmax": x + h, "ymax": y + h}),
+        "returnGeometry": "false",
+        "sr": 25832,
+        "layers": layers or cfg["layers"],
+        "imageDisplay": "744,678,96",
+        "f": "json",
+        "returnFieldName": "true",
+    }
+    r = requests.post(cfg["url"], data=data, timeout=timeout, verify=VERIFY_SSL)
+    r.raise_for_status()
+    return r.json()
+
+def _query(cfg, lat, lon, layer_id, where, timeout):
+    layer_id = layer_id if layer_id is not None else cfg.get("layer_id")
+    if layer_id is None:
+        raise ValueError("Set SERVICES['immo']['layer_id'] (the number in .../MapServer/<ID>/query).")
+    _, _, geom = _point(lat, lon)
+    data = {
+        "f": "json",
+        "where": where or cfg.get("where", "1=1"),
+        "returnGeometry": "false",
+        "spatialRel": "esriSpatialRelIntersects",
+        "geometry": geom,
+        "geometryType": "esriGeometryPoint",
+        "inSR": 25832,
+        "outFields": "*",
+        "outSR": 25832,
+    }
+    r = requests.post(f'{cfg["url"]}/{layer_id}/query', data=data,
+                      timeout=timeout, verify=VERIFY_SSL)
+    r.raise_for_status()
+    return r.json()
+
+
+def identify(lat, lon, kind="boden", *, layers=None, layer_id=None, where=None,
+             half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
+    """kind='boden' -> identify call; kind='immo' -> layer query call."""
+    if kind not in SERVICES:
+        raise ValueError(f"kind must be one of {list(SERVICES)}")
+    cfg = SERVICES[kind]
+    if cfg["mode"] == "identify":
+        return _identify(cfg, lat, lon, layers, half_extent_m, tolerance, timeout)
+    return _query(cfg, lat, lon, layer_id, where, timeout)
+
+
+def identify_brw(lat, lon, **kw) -> dict:
+    return identify(lat, lon, "boden", **kw)
+
+
+def parse_generic(response: dict) -> list[dict]:
+    """Works for both response shapes: identify 'results' and query 'features'."""
+    rows = response.get("results") or response.get("features") or []
+    out = []
+    for item in rows:
+        a = {k: str(v).strip() for k, v in item.get("attributes", {}).items()
+             if not _blank(v) and k.lower() not in ("shape", "objectid")}
+        if a:
+            out.append({"layerId": item.get("layerId"),
+                        "layerName": item.get("layerName"),
+                        "attributes": a})
+    return out
+
+IMMO_LABELS: dict[str, str] = {
+    # "IRW": "Immobilienrichtwert",
+    # "STAG": "Reference date",
+}
+
+def parse_immo(response: dict) -> list[dict]:
+    """One dict per immo result: layer name + ordered (label, value) rows."""
+    out = []
+    for hit in parse_generic(response):
+        a = hit["attributes"]
+        if IMMO_LABELS:
+            rows = [(lbl, a[k]) for k, lbl in IMMO_LABELS.items() if k in a]
+        else:
+            rows = list(a.items())
+        if rows:
+            out.append({"layerName": hit["layerName"], "rows": rows, "raw": a})
     return out
