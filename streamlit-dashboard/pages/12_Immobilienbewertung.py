@@ -257,6 +257,23 @@ def imrw_main(rows):
         return r
     return (0, rows[0][0], rows[0][1]) if rows else (0, "Value", "–")
 
+def per_m2(v) -> str:
+    s = str(v).strip()
+    if not has_value(s):
+        return "–"
+    if "€" in s:
+        return s
+    try:
+        return f"{num(float(s.replace(',', '.')))} €/m²"
+    except ValueError:
+        return f"{s} €/m²"
+
+def pretty_layer(name) -> str:
+    s = str(name)
+    if s.lower().startswith("irw_"):
+        s = s[4:]
+    return s.replace("_", " ").capitalize()
+
 def verdict_banner(value: float, label: str) -> None:
     diff = ask_price - value
     pct = diff / value * 100 if value > 0 else 0
@@ -484,9 +501,7 @@ if address.strip():
                 if len(imrw_hits) > 1:
                     jdx = st.selectbox(
                         "Layer", range(len(imrw_hits)), key="imrw_layer",
-                        format_func=lambda i: (
-                            f'{imrw_hits[i]["layerName"]} – {imrw_main(imrw_hits[i]["rows"])[2]}'
-                        ),
+                        format_func=lambda i: f'{pretty_layer(imrw_hits[i]["layerName"])} – {per_m2(imrw_value(imrw_hits[i]))}',
                     )
                 item = imrw_hits[jdx]
                 rows = list(item["rows"])
