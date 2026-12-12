@@ -2,6 +2,7 @@ import pandas as pd
 import altair as alt
 import streamlit as st
 import brw
+import html
 
 # =========================================================
 # PAGE CONFIG
@@ -210,6 +211,18 @@ def breakdown_table(rows: list[tuple], headers=("Position", "Calculation", "Amou
     )
     st.markdown(f'<table class="tbl">{head}{body}</table>', unsafe_allow_html=True)
 
+def esc(value) -> str:
+    return html.escape(str(value))
+
+
+def info_table(rows: list[tuple]) -> None:
+    body = "".join(
+        f'<tr><td>{esc(k)}</td><td class="num">{esc(v)}</td></tr>' for k, v in rows
+    )
+    st.markdown(
+        f'<table class="tbl"><tr><th>Attribute</th><th class="num">Value</th></tr>{body}</table>',
+        unsafe_allow_html=True,
+    )
 
 def verdict_banner(value: float, label: str) -> None:
     diff = ask_price - value
@@ -290,6 +303,14 @@ with st.sidebar:
             adj = b.number_input("Adj. (%)", value=0.0, step=1.0, key=f"vwa_{i}")
             vergleich.append((p, adj))
 
+brw_geo, brw_hits, brw_error = None, [], None
+if address.strip():
+    try:
+        with st.spinner("Looking up Bodenrichtwert…"):
+            brw_geo, brw_hits = lookup_brw(address)
+    except requests.RequestException as e:
+        brw_error = str(e)
+
 # =========================================================
 # CALCULATIONS
 # =========================================================
@@ -358,37 +379,45 @@ st.markdown(
 
 # ----
 if address.strip():
-    try:
-        with st.spinner("Looking up Bodenrichtwert…"):
-            geo, hits = lookup_brw(address)
-        if geo is None:
-            st.warning("Address not found.")
+    section("Bodenrichtwert")
+    if brw_error:
+        st.error(f"Lookup failed: {brw_error}")
+    elif brw_geo is None:
+        st.warning("Address not found.")
+    else:
+        if brw_geo["zip_only"]:
+            st.info(
+                "ZIP only: using the centre of the postcode area, so the zone may not "
+                "match your plot. A street address is more accurate."
+            )
+        if not brw_hits:
+            st.warning("No Bodenrichtwert found at this point (outside NRW or no zone).")
         else:
-            if geo["zip_only"]:
-                st.info("ZIP only: using the centre of the postcode area, "
-                        "so the zone may not match your plot. A street address is more accurate.")
-            if not hits:
-                st.warning("No Bodenrichtwert found at this point (outside NRW or no zone).")
-            else:
-                idx = 0
-                if len(hits) > 1:
-                    idx = st.selectbox("Zone", range(len(hits)),
-                                       format_func=lambda i: f'{hits[i]["layerName"]} – {hits[i]["current_brw"]}')
-                h = hits[idx]
-                st.markdown("#### Bodenrichtwert information")
-                c1, c2, c3 = st.columns(3)
-                c1.metric("Current BRW", h["current_brw"])
-                c2.metric("Tax reference BRW", h["tax_brw"])
-                c3.metric("Reference date", h["reference_date"])
-                c4, c5, c6 = st.columns(3)
-                c4.metric("Land category", h["land_category"])
-                c5.metric("Development status", h["development_status"])
-                c6.metric("Reference depth", h["reference_depth"])
-                st.caption(f'📍 {h["location"]}')
-                with st.expander("Raw BORIS attributes (for debugging)"):
-                    st.json(h["raw"])
-    except requests.RequestException as e:
-        st.error(f"Lookup failed: {e}")
+            idx = 0
+            if len(brw_hits) > 1:
+                idx = st.selectbox(
+                    "Zone", range(len(brw_hits)),
+                    format_func=lambda i: f'{brw_hits[i]["layerName"]} – {brw_hits[i]["current_brw"]}',
+                )
+            h = brw_hits[idx]
+
+            cards_row([
+                card("Current Bodenrichtwert", esc(h["current_brw"]), style="accent"),
+                card("Tax reference Bodenrichtwert", esc(h["tax_brw"])),
+                card("Reference date", esc(h["reference_date"])),
+            ])
+            st.markdown("<div style='height:0.9rem'></div>", unsafe_allow_html=True)
+            info_table([
+                ("Land category", h["land_category"]),
+                ("Development status", h["development_status"]),
+                ("Reference depth", h["reference_depth"]),
+            ])
+            st.markdown(
+                f'<div class="note">Location: {esc(h["location"])}</div>',
+                unsafe_allow_html=True,
+            )
+            with st.expander("Raw BORIS attributes"):
+                st.json(h["raw"])
 # ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
