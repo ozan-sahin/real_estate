@@ -510,8 +510,6 @@ if address.strip():
                 rest = [r for i, r in enumerate(rows) if i not in used]
                 if rest:
                     info_table(rest[:4])
-                with st.expander("All Immobilienrichtwert attributes"):
-                    info_table(rows, headers=("Field", "Value"))
 
             with st.expander("Debug: raw Immobilienrichtwerte"):
                 st.write(f"{len(loc_immo)} layer(s) returned, {len(imrw_hits)} kept")
