@@ -241,6 +241,13 @@ def info_table(rows, headers=("Attribute", "Value")) -> None:
         f'<th class="num">{esc(headers[1])}</th></tr>{body}</table>',
         unsafe_allow_html=True,
     )
+    
+def pick_row(rows, keywords, skip=()):
+    """First (index, key, value) whose field name contains one of the keywords."""
+    for i, (k, v) in enumerate(rows):
+        if i not in skip and any(w in str(k).lower() for w in keywords):
+            return i, k, v
+    return None
 
 def verdict_banner(value: float, label: str) -> None:
     diff = ask_price - value
@@ -447,10 +454,40 @@ if address.strip():
             elif not loc_immo:
                 st.warning("No Immobilienrichtwert found at this point.")
             else:
-                for item in loc_immo:
-                    subtitle(item["layerName"], size="0.9rem")
-                    info_table(item["rows"], headers=("Field", "Value"))
-                    spacer("1rem")
+                jdx = 0
+                if len(loc_immo) > 1:
+                    jdx = st.selectbox(
+                        "Layer", range(len(loc_immo)), key="imrw_layer",
+                        format_func=lambda i: loc_immo[i]["layerName"],
+                    )
+                item = loc_immo[jdx]
+                rows = list(item["rows"])
+
+                # headline value and reference date, found by field name
+                main = pick_row(rows, ["immobilienrichtwert", "richtwert", "€/m", "wert"])
+                used = {main[0]} if main else set()
+                date = pick_row(rows, ["stichtag", "datum", "stand"], skip=used)
+                if date:
+                    used.add(date[0])
+                elif len(rows) > len(used):  # fallback: first unused row
+                    i2 = next(i for i in range(len(rows)) if i not in used)
+                    date = (i2, rows[i2][0], rows[i2][1])
+                    used.add(i2)
+
+                if not main and rows:  # fallback: first row
+                    main = (0, rows[0][0], rows[0][1])
+                    used.add(0)
+
+                cards_row([
+                    card(esc(main[1]), esc(main[2]), esc(item["layerName"]), "accent") if main else card("Value", "–"),
+                    card(esc(date[1]), esc(date[2])) if date else card("Reference date", "–"),
+                ])
+                spacer()
+                rest = [r for i, r in enumerate(rows) if i not in used]
+                if rest:
+                    info_table(rest[:4])
+                with st.expander("All Immobilienrichtwert attributes"):
+                    info_table(rows, headers=("Field", "Value"))
 # ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
