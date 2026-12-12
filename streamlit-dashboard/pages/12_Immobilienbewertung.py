@@ -543,12 +543,12 @@ if address.strip():
                     card("Tax reference BRW", esc(h["tax_brw"])),
                 ])
                 spacer()
-                info_table([
-                    ("Reference date", h["reference_date"]),
-                    ("Land category", h["land_category"]),
-                    ("Development status", h["development_status"]),
-                    ("Reference depth", h["reference_depth"]),
-                ])
+                #info_table([
+                 #   ("Reference date", h["reference_date"]),
+                  #  ("Land category", h["land_category"]),
+                   # ("Development status", h["development_status"]),
+                    #("Reference depth", h["reference_depth"]),
+                #])
                 st.markdown(
                     f'<div class="note">Location: {esc(h["location"])}</div>',
                     unsafe_allow_html=True,
@@ -585,10 +585,10 @@ if address.strip():
                     card("NAME_IRW", esc(name_irw) if name_irw is not None else "–"),
                 ])
                 spacer()
-                info_table([
-                    ("ORTST", ortst if ortst is not None else "–"),
-                    ("Layer name", pretty_layer(item["layerName"])),
-                ])
+                #info_table([
+                #    ("ORTST", ortst if ortst is not None else "–"),
+                #    ("Layer name", pretty_layer(item["layerName"])),
+                #])
                 with st.expander("All Immobilienrichtwert attributes"):
                     info_table(rows, headers=("Field", "Value"))
 # ----
