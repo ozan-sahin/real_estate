@@ -249,6 +249,14 @@ def pick_row(rows, keywords, skip=()):
             return i, k, v
     return None
 
+def imrw_main(rows):
+    """Headline Immobilienrichtwert row as (index, field, value); never returns None."""
+    rows = list(rows)
+    r = pick_row(rows, ["immobilienrichtwert", "imrw", "richtwert", "€/m"])
+    if r:
+        return r
+    return (0, rows[0][0], rows[0][1]) if rows else (0, "Value", "–")
+
 def verdict_banner(value: float, label: str) -> None:
     diff = ask_price - value
     pct = diff / value * 100 if value > 0 else 0
@@ -477,22 +485,22 @@ if address.strip():
                     jdx = st.selectbox(
                         "Layer", range(len(imrw_hits)), key="imrw_layer",
                         format_func=lambda i: (
-                            f'{imrw_hits[i]["layerName"]} – '
-                            f'{pick_row(list(imrw_hits[i]["rows"]), ["immobilienrichtwert", "richtwert"])[2]}'
+                            f'{imrw_hits[i]["layerName"]} – {imrw_main(imrw_hits[i]["rows"])[2]}'
                         ),
                     )
                 item = imrw_hits[jdx]
                 rows = list(item["rows"])
 
-                main = pick_row(rows, ["immobilienrichtwert", "richtwert"])
+                main = imrw_main(rows)
                 used = {main[0]}
                 date = pick_row(rows, ["stichtag", "datum", "stand"], skip=used)
                 if date:
                     used.add(date[0])
-                elif len(rows) > len(used):
-                    i2 = next(i for i in range(len(rows)) if i not in used)
-                    date = (i2, rows[i2][0], rows[i2][1])
-                    used.add(i2)
+                else:
+                    i2 = next((i for i in range(len(rows)) if i not in used), None)
+                    if i2 is not None:
+                        date = (i2, rows[i2][0], rows[i2][1])
+                        used.add(i2)
 
                 cards_row([
                     card(esc(main[1]), esc(main[2]), esc(item["layerName"]), "accent"),
@@ -504,6 +512,12 @@ if address.strip():
                     info_table(rest[:4])
                 with st.expander("All Immobilienrichtwert attributes"):
                     info_table(rows, headers=("Field", "Value"))
+
+            with st.expander("Debug: raw Immobilienrichtwerte"):
+                st.write(f"{len(loc_immo)} layer(s) returned, {len(imrw_hits)} kept")
+                for it in loc_immo:
+                    st.write(it["layerName"])
+                    st.json(list(it["rows"]))
 # ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
