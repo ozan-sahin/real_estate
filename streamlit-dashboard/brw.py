@@ -11,6 +11,8 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 VERIFY_SSL = False  # set True once your certificate chain works
 
 MAPSERVER = "https://www.gis.nrw.de/arcgis/rest/services/immobilien/"
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+HEADERS = {"User-Agent": "property-valuation-dashboard/1.0 (personal use)"}
 
 SERVICES = {
     "boden": {
@@ -24,9 +26,8 @@ SERVICES = {
     },
 }
 
-LAYERS = "visible:21,18,15,12,9,6,3,0"
-NOMINATIM = "https://nominatim.openstreetmap.org/search"
-HEADERS = {"User-Agent": "property-valuation-dashboard/1.0 (personal use)"}
+# raw field name -> label for the immo block. If non-empty, only these are shown.
+IMMO_LABELS: dict[str, str] = {}
 
 # ---------- lat/lon -> EPSG:25832 (pure Python) ----------
 _A = 6378137.0
@@ -55,11 +56,10 @@ def latlon_to_utm32(lat, lon):
     return _E0 + _K0 * _AA * eta, _K0 * _AA * xi
 
 
-# ---------- geocoding (address or zip only) ----------
+# ---------- geocoding ----------
 def geocode(query: str) -> dict | None:
     query = query.strip()
-    params = {"format": "jsonv2", "addressdetails": 1, "limit": 1,
-              "countrycodes": "de"}
+    params = {"format": "jsonv2", "addressdetails": 1, "limit": 1, "countrycodes": "de"}
     if re.fullmatch(r"\d{5}", query):
         params["postalcode"] = query
         params["country"] = "Germany"
@@ -83,6 +83,8 @@ def geocode(query: str) -> dict | None:
         "zip_only": bool(re.fullmatch(r"\d{5}", query)),
     }
 
+
+# ---------- identify (both services) ----------
 def identify(lat, lon, kind="boden", *, layers=None, layer_defs=None, url=None,
              half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
     if kind not in SERVICES:
@@ -111,14 +113,17 @@ def identify(lat, lon, kind="boden", *, layers=None, layer_defs=None, url=None,
     r.raise_for_status()
     return r.json()
 
+
 def identify_brw(lat, lon, **kw) -> dict:
     return identify(lat, lon, "boden", **kw)
-# ---------- parsing / formatting ----------
+
+
+# ---------- helpers ----------
 def _blank(v):
     return v is None or str(v).strip() in ("", "null", "None")
 
 
-def _first(attrs: dict, *keys):
+def _first(attrs, *keys):
     for k in keys:
         if not _blank(attrs.get(k)):
             return str(attrs[k]).strip()
@@ -149,7 +154,7 @@ def fmt_date(v) -> str:
             return datetime.strptime(s[:10] if "-" in s else s, fmt).strftime("%d.%m.%Y")
         except ValueError:
             pass
-    if s.isdigit() and len(s) >= 12:  # ArcGIS epoch milliseconds
+    if s.isdigit() and len(s) >= 12:
         return datetime.utcfromtimestamp(int(s) / 1000).strftime("%d.%m.%Y")
     return s
 
@@ -163,21 +168,18 @@ NUTA = {"W": "Residential", "WR": "Residential (WR)", "WA": "Residential (WA)",
         "FW": "Forestry"}
 
 
+# ---------- parsers ----------
 def parse_brw(response: dict, geo: dict | None = None) -> list[dict]:
-    """One dict per layer that carries a Bodenrichtwert."""
     out = []
     for res in response.get("results", []):
         a = res.get("attributes", {})
         if _blank(a.get("BRW")):
             continue
-        entw = _first(a, "ENTW")
-        nuta = _first(a, "NUTA")
-        depth = _first(a, "TIEF")
+        entw, nuta, depth = _first(a, "ENTW"), _first(a, "NUTA"), _first(a, "TIEF")
         street = _first(a, "BEM") or (geo or {}).get("road")
         ortsteil = _first(a, "ORTST", "GEMA", "GEMARKUNG") or (geo or {}).get("suburb")
         plz_ort = " ".join(x for x in [(geo or {}).get("postcode"),
                                        _first(a, "GENA") or (geo or {}).get("city")] if x)
-        location = ", ".join(x for x in [street, ortsteil, plz_ort] if x) or "–"
         out.append({
             "layerName": res.get("layerName"),
             "current_brw": fmt_eur(a.get("BRW")),
@@ -186,101 +188,30 @@ def parse_brw(response: dict, geo: dict | None = None) -> list[dict]:
             "land_category": NUTA.get(nuta, nuta or "–"),
             "development_status": ENTW.get(entw, entw or "–"),
             "reference_depth": f"{depth} m" if depth and _num(depth) else "–",
-            "location": location,
+            "location": ", ".join(x for x in [street, ortsteil, plz_ort] if x) or "–",
             "raw": a,
         })
     return out
 
-def _point(lat, lon):
-    x, y = latlon_to_utm32(lat, lon)
-    return x, y, json.dumps({"x": x, "y": y, "spatialReference": {"wkid": 25832}})
-
-
-def _identify(cfg, lat, lon, layers, half_extent_m, tolerance, timeout):
-    x, y, geom = _point(lat, lon)
-    h = half_extent_m
-    data = {
-        "geometry": geom,
-        "geometryType": "esriGeometryPoint",
-        "tolerance": tolerance,
-        "mapExtent": json.dumps({"spatialReference": {"wkid": 25832},
-                                 "xmin": x - h, "ymin": y - h,
-                                 "xmax": x + h, "ymax": y + h}),
-        "returnGeometry": "false",
-        "sr": 25832,
-        "layers": layers or cfg["layers"],
-        "imageDisplay": "744,678,96",
-        "f": "json",
-        "returnFieldName": "true",
-    }
-    r = requests.post(cfg["url"], data=data, timeout=timeout, verify=VERIFY_SSL)
-    r.raise_for_status()
-    return r.json()
-
-def _query(cfg, lat, lon, layer_id, where, timeout):
-    layer_id = layer_id if layer_id is not None else cfg.get("layer_id")
-    if layer_id is None:
-        raise ValueError("Set SERVICES['immo']['layer_id'] (the number in .../MapServer/<ID>/query).")
-    _, _, geom = _point(lat, lon)
-    data = {
-        "f": "json",
-        "where": where or cfg.get("where", "1=1"),
-        "returnGeometry": "false",
-        "spatialRel": "esriSpatialRelIntersects",
-        "geometry": geom,
-        "geometryType": "esriGeometryPoint",
-        "inSR": 25832,
-        "outFields": "*",
-        "outSR": 25832,
-    }
-    r = requests.post(f'{cfg["url"]}/{layer_id}/query', data=data,
-                      timeout=timeout, verify=VERIFY_SSL)
-    r.raise_for_status()
-    return r.json()
-
-
-def identify(lat, lon, kind="boden", *, layers=None, layer_id=None, where=None,
-             half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
-    """kind='boden' -> identify call; kind='immo' -> layer query call."""
-    if kind not in SERVICES:
-        raise ValueError(f"kind must be one of {list(SERVICES)}")
-    cfg = SERVICES[kind]
-    if cfg["mode"] == "identify":
-        return _identify(cfg, lat, lon, layers, half_extent_m, tolerance, timeout)
-    return _query(cfg, lat, lon, layer_id, where, timeout)
-
-
-def identify_brw(lat, lon, **kw) -> dict:
-    return identify(lat, lon, "boden", **kw)
-
 
 def parse_generic(response: dict) -> list[dict]:
-    """Works for both response shapes: identify 'results' and query 'features'."""
-    rows = response.get("results") or response.get("features") or []
     out = []
-    for item in rows:
-        a = {k: str(v).strip() for k, v in item.get("attributes", {}).items()
+    for res in response.get("results", []):
+        a = {k: str(v).strip() for k, v in res.get("attributes", {}).items()
              if not _blank(v) and k.lower() not in ("shape", "objectid")}
         if a:
-            out.append({"layerId": item.get("layerId"),
-                        "layerName": item.get("layerName"),
+            out.append({"layerId": res.get("layerId"),
+                        "layerName": res.get("layerName"),
                         "attributes": a})
     return out
 
-IMMO_LABELS: dict[str, str] = {
-    # "IRW": "Immobilienrichtwert",
-    # "STAG": "Reference date",
-}
 
 def parse_immo(response: dict) -> list[dict]:
-    """One dict per immo result: layer name + ordered (label, value) rows."""
     out = []
     for hit in parse_generic(response):
         a = hit["attributes"]
-        if IMMO_LABELS:
-            rows = [(lbl, a[k]) for k, lbl in IMMO_LABELS.items() if k in a]
-        else:
-            rows = list(a.items())
+        rows = ([(lbl, a[k]) for k, lbl in IMMO_LABELS.items() if k in a]
+                if IMMO_LABELS else list(a.items()))
         if rows:
             out.append({"layerName": hit["layerName"], "rows": rows, "raw": a})
     return out
