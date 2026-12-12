@@ -14,15 +14,13 @@ MAPSERVER = "https://www.gis.nrw.de/arcgis/rest/services/immobilien/"
 
 SERVICES = {
     "boden": {
-        "mode": "identify",
         "url": MAPSERVER + "boris_nw_bodenrichtwerte_current/MapServer/identify",
         "layers": "visible:21,18,15,12,9,6,3,0",
     },
     "immo": {
-        "mode": "query",
-        "url": MAPSERVER + "boris_nw_immobilienrichtwerte_current/MapServer",
-        "layer_id": None,   # <- fill in from the network tab: .../MapServer/<ID>/query
-        "where": "hist = 'false'",
+        "url": MAPSERVER + "boris_nw_immobilienrichtwerte_current/MapServer/identify",
+        "layers": "all",       # replace with the value from your browser capture
+        "layer_defs": None,    # e.g. "0:hist = 'false'"
     },
 }
 
@@ -87,13 +85,6 @@ def geocode(query: str) -> dict | None:
 
 def identify(lat, lon, kind="boden", *, layers=None, layer_defs=None, url=None,
              half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
-    """ArcGIS identify for a BORIS NRW service.
-
-    kind:       "boden" or "immo"
-    layers:     override, e.g. "visible:1,2" or "all:3,4"
-    layer_defs: optional per-layer filter, e.g. "0:hist = 'false'"
-    url:        override the endpoint entirely
-    """
     if kind not in SERVICES:
         raise ValueError(f"kind must be one of {list(SERVICES)}")
     cfg = SERVICES[kind]
@@ -122,7 +113,6 @@ def identify(lat, lon, kind="boden", *, layers=None, layer_defs=None, url=None,
 
 def identify_brw(lat, lon, **kw) -> dict:
     return identify(lat, lon, "boden", **kw)
-
 # ---------- parsing / formatting ----------
 def _blank(v):
     return v is None or str(v).strip() in ("", "null", "None")
