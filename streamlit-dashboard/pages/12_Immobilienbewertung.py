@@ -3,6 +3,7 @@ import altair as alt
 import streamlit as st
 import brw
 import html
+import requests
 
 # =========================================================
 # PAGE CONFIG
