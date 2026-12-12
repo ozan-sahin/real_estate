@@ -16,11 +16,17 @@ st.set_page_config(
 )
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def lookup_brw(query: str):
+def lookup_all(query: str):
     geo = brw.geocode(query)
     if not geo:
-        return None, None
-    return geo, brw.parse_brw(brw.identify_brw(geo["lat"], geo["lon"]), geo)
+        return None, [], [], None
+    boden, immo, immo_err = [], [], None
+    boden = brw.parse_brw(brw.identify(geo["lat"], geo["lon"], "boden"), geo)
+    try:  # an immo failure shouldn't break the Bodenrichtwert block
+        immo = brw.parse_immo(brw.identify(geo["lat"], geo["lon"], "immo"))
+    except requests.RequestException as e:
+        immo_err = str(e)
+    return geo, boden, immo, immo_err
     
 GESAMTLEBEN = 80
 FAIR_BAND_PCT = 5.0  # asking price within ±5% of value counts as "fair"
@@ -215,12 +221,23 @@ def esc(value) -> str:
     return html.escape(str(value))
 
 
-def info_table(rows: list[tuple]) -> None:
+def spacer(height: str = "0.9rem") -> None:
+    st.markdown(f"<div style='height:{height}'></div>", unsafe_allow_html=True)
+
+
+def subtitle(text: str, size: str = "1rem") -> None:
+    st.markdown(
+        f"<div style='color:{INK};font-weight:600;font-size:{size};margin:0 0 0.6rem 0'>{esc(text)}</div>",
+        unsafe_allow_html=True,
+    )
+    
+def info_table(rows, headers=("Attribute", "Value")) -> None:
     body = "".join(
         f'<tr><td>{esc(k)}</td><td class="num">{esc(v)}</td></tr>' for k, v in rows
     )
     st.markdown(
-        f'<table class="tbl"><tr><th>Attribute</th><th class="num">Value</th></tr>{body}</table>',
+        f'<table class="tbl"><tr><th>{esc(headers[0])}</th>'
+        f'<th class="num">{esc(headers[1])}</th></tr>{body}</table>',
         unsafe_allow_html=True,
     )
 
@@ -303,13 +320,13 @@ with st.sidebar:
             adj = b.number_input("Adj. (%)", value=0.0, step=1.0, key=f"vwa_{i}")
             vergleich.append((p, adj))
 
-brw_geo, brw_hits, brw_error = None, [], None
+loc_geo, loc_boden, loc_immo, loc_immo_err, loc_error = None, [], [], None, None
 if address.strip():
     try:
-        with st.spinner("Looking up Bodenrichtwert…"):
-            brw_geo, brw_hits = lookup_brw(address)
+        with st.spinner("Looking up values…"):
+            loc_geo, loc_boden, loc_immo, loc_immo_err = lookup_all(address)
     except requests.RequestException as e:
-        brw_error = str(e)
+        loc_error = str(e)
 
 # =========================================================
 # CALCULATIONS
@@ -379,45 +396,60 @@ st.markdown(
 
 # ----
 if address.strip():
-    section("Bodenrichtwert")
-    if brw_error:
-        st.error(f"Lookup failed: {brw_error}")
-    elif brw_geo is None:
+    section("Location values")
+    if loc_error:
+        st.error(f"Lookup failed: {loc_error}")
+    elif loc_geo is None:
         st.warning("Address not found.")
     else:
-        if brw_geo["zip_only"]:
+        if loc_geo["zip_only"]:
             st.info(
-                "ZIP only: using the centre of the postcode area, so the zone may not "
+                "ZIP only: using the centre of the postcode area, so zones may not "
                 "match your plot. A street address is more accurate."
             )
-        if not brw_hits:
-            st.warning("No Bodenrichtwert found at this point (outside NRW or no zone).")
-        else:
-            idx = 0
-            if len(brw_hits) > 1:
-                idx = st.selectbox(
-                    "Zone", range(len(brw_hits)),
-                    format_func=lambda i: f'{brw_hits[i]["layerName"]} – {brw_hits[i]["current_brw"]}',
-                )
-            h = brw_hits[idx]
+        col_b, col_i = st.columns(2, gap="large")
 
-            cards_row([
-                card("Current Bodenrichtwert", esc(h["current_brw"]), style="accent"),
-                card("Tax reference Bodenrichtwert", esc(h["tax_brw"])),
-                card("Reference date", esc(h["reference_date"])),
-            ])
-            st.markdown("<div style='height:0.9rem'></div>", unsafe_allow_html=True)
-            info_table([
-                ("Land category", h["land_category"]),
-                ("Development status", h["development_status"]),
-                ("Reference depth", h["reference_depth"]),
-            ])
-            st.markdown(
-                f'<div class="note">Location: {esc(h["location"])}</div>',
-                unsafe_allow_html=True,
-            )
-            with st.expander("Raw BORIS attributes"):
-                st.json(h["raw"])
+        with col_b:
+            subtitle("Bodenrichtwert")
+            if not loc_boden:
+                st.warning("No Bodenrichtwert found at this point.")
+            else:
+                idx = 0
+                if len(loc_boden) > 1:
+                    idx = st.selectbox(
+                        "Zone", range(len(loc_boden)), key="brw_zone",
+                        format_func=lambda i: f'{loc_boden[i]["layerName"]} – {loc_boden[i]["current_brw"]}',
+                    )
+                h = loc_boden[idx]
+                cards_row([
+                    card("Current BRW", esc(h["current_brw"]), style="accent"),
+                    card("Tax reference BRW", esc(h["tax_brw"])),
+                ])
+                spacer()
+                info_table([
+                    ("Reference date", h["reference_date"]),
+                    ("Land category", h["land_category"]),
+                    ("Development status", h["development_status"]),
+                    ("Reference depth", h["reference_depth"]),
+                ])
+                st.markdown(
+                    f'<div class="note">Location: {esc(h["location"])}</div>',
+                    unsafe_allow_html=True,
+                )
+                with st.expander("Raw BORIS attributes"):
+                    st.json(h["raw"])
+
+        with col_i:
+            subtitle("Immobilienrichtwerte")
+            if loc_immo_err:
+                st.error(f"Immobilienrichtwerte lookup failed: {loc_immo_err}")
+            elif not loc_immo:
+                st.warning("No Immobilienrichtwert found at this point.")
+            else:
+                for item in loc_immo:
+                    subtitle(item["layerName"], size="0.9rem")
+                    info_table(item["rows"], headers=("Field", "Value"))
+                    spacer("1rem")
 # ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
