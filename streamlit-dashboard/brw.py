@@ -10,10 +10,20 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 VERIFY_SSL = False  # set True once your certificate chain works
 
-BRW_URL = (
-    "https://www.gis.nrw.de/arcgis/rest/services/immobilien/"
-    "boris_nw_bodenrichtwerte_current/MapServer/identify"
-)
+MAPSERVER = "https://www.gis.nrw.de/arcgis/rest/services/immobilien/"
+
+SERVICES = {
+    "boden": {
+        "url": MAPSERVER + "boris_nw_bodenrichtwerte_current/MapServer/identify",
+        "layers": "visible:21,18,15,12,9,6,3,0",
+    },
+    "immo": {
+        "url": MAPSERVER + "boris_nw_immobilienrichtwerte_current/MapServer/identify",
+        "layers": "all",          # replace with the value from your browser capture
+        "layer_defs": None,       # e.g. "0:hist = 'false'"
+    },
+}
+
 LAYERS = "visible:21,18,15,12,9,6,3,0"
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 HEADERS = {"User-Agent": "property-valuation-dashboard/1.0 (personal use)"}
@@ -73,9 +83,18 @@ def geocode(query: str) -> dict | None:
         "zip_only": bool(re.fullmatch(r"\d{5}", query)),
     }
 
+def identify(lat, lon, kind="boden", *, layers=None, layer_defs=None, url=None,
+             half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
+    """ArcGIS identify for a BORIS NRW service.
 
-# ---------- BORIS NRW identify ----------
-def identify_brw(lat, lon, half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
+    kind:       "boden" or "immo"
+    layers:     override, e.g. "visible:1,2" or "all:3,4"
+    layer_defs: optional per-layer filter, e.g. "0:hist = 'false'"
+    url:        override the endpoint entirely
+    """
+    if kind not in SERVICES:
+        raise ValueError(f"kind must be one of {list(SERVICES)}")
+    cfg = SERVICES[kind]
     x, y = latlon_to_utm32(lat, lon)
     h = half_extent_m
     data = {
@@ -87,15 +106,20 @@ def identify_brw(lat, lon, half_extent_m=5.15, tolerance=0, timeout=20) -> dict:
                                  "xmax": x + h, "ymax": y + h}),
         "returnGeometry": "false",
         "sr": 25832,
-        "layers": LAYERS,
+        "layers": layers or cfg["layers"],
         "imageDisplay": "744,678,96",
         "f": "json",
         "returnFieldName": "true",
     }
-    r = requests.post(BRW_URL, data=data, timeout=timeout, verify=VERIFY_SSL)
+    defs = layer_defs or cfg.get("layer_defs")
+    if defs:
+        data["layerDefs"] = defs
+    r = requests.post(url or cfg["url"], data=data, timeout=timeout, verify=VERIFY_SSL)
     r.raise_for_status()
     return r.json()
 
+def identify_brw(lat, lon, **kw) -> dict:
+    return identify(lat, lon, "boden", **kw)
 
 # ---------- parsing / formatting ----------
 def _blank(v):
