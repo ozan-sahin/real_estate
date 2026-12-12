@@ -300,6 +300,10 @@ def per_m2(v) -> str:
     except ValueError:
         return f"{s} €/m²"
 
+def imrw_value(it):
+    v = get_field(list(it["rows"]), "IMRW")
+    return v if v is not None else imrw_main(it["rows"])[2]
+
 def pretty_layer(name) -> str:
     s = str(name)
     if s.lower().startswith("irw_"):
