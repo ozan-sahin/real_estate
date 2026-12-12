@@ -267,6 +267,13 @@ def is_imrw(it) -> bool:
         for k, v in it["rows"]
     )
     
+def get_field(rows, name):
+    """Value of the field whose name equals `name` (case-insensitive), else None."""
+    for k, v in rows:
+        if str(k).strip().lower() == name.lower():
+            return v
+    return None
+    
 def per_m2(v) -> str:
     s = str(v).strip()
     if not has_value(s):
