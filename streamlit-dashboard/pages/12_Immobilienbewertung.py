@@ -327,7 +327,7 @@ with st.sidebar:
     st.markdown("<div class='page-sub' style='margin-bottom:1rem'>Adjust the assumptions; results update instantly.</div>", unsafe_allow_html=True)
 
     with st.expander("Property", expanded=True):
-
+        
         # ----
         address = st.text_input("Address or ZIP code",
                         placeholder="e.g. Bataverstraße 10, 41462 Neuss or 40213")
@@ -343,7 +343,51 @@ with st.sidebar:
         garage_flaeche = b.number_input("Garage (m²)", min_value=0.0, value=22.0, step=5.0)
         a, b = st.columns(2)
         grundstueck = a.number_input("Plot (m²)", min_value=0.0, value=488.0, step=10.0)
-        bodenwert_m2 = b.number_input("Land value (€/m²)", min_value=0.0, value=660.0, step=10.0)
+
+        # ---- lookup (cached) ----
+        loc_geo, loc_boden, loc_immo, loc_immo_err, loc_error = None, [], [], None, None
+        if address.strip():
+            try:
+                with st.spinner("Looking up values…"):
+                    loc_geo, loc_boden, loc_immo, loc_immo_err = lookup_all(address)
+            except requests.RequestException as e:
+                loc_error = str(e)
+    
+        brw_hits = [h for h in loc_boden if has_value(h["current_brw"])]
+        imrw_hits = [it for it in loc_immo if is_imrw(it)]
+    
+        # ---- fill the inputs when the address (or selected zone/layer) changes ----
+        st.session_state.setdefault("brw_input", 660.0)
+        st.session_state.setdefault("imrw_input", 0.0)
+    
+        z_idx = max(0, min(int(st.session_state.get("brw_zone", 0)), len(brw_hits) - 1)) if brw_hits else 0
+        l_idx = max(0, min(int(st.session_state.get("imrw_layer", 0)), len(imrw_hits) - 1)) if imrw_hits else 0
+        sig = (address.strip(), z_idx, l_idx)
+    
+        if address.strip() and loc_geo is not None and st.session_state.get("rw_sig") != sig:
+            if brw_hits:
+                v = parse_number(brw_hits[z_idx]["current_brw"])
+                if v is not None:
+                    st.session_state["brw_input"] = v
+            if imrw_hits:
+                v = parse_number(imrw_value(imrw_hits[l_idx]))
+                if v is not None:
+                    st.session_state["imrw_input"] = v
+            st.session_state["rw_sig"] = sig
+    
+        with st.expander("Guideline values (Richtwerte)", expanded=True):
+            brw_input = st.number_input(
+                "Land guideline value – Bodenrichtwert, BRW (€/m²)",
+                min_value=0.0, step=10.0, format="%.0f", key="brw_input",
+                help="Official guideline price per m² of land. Filled from the address; you can overwrite it.",
+            )
+            imrw_input = st.number_input(
+                "Property guideline value – Immobilienrichtwert, IMRW (€/m²)",
+                min_value=0.0, step=50.0, format="%.0f", key="imrw_input",
+                help="Official guideline price per m² of living area for a standard property. Filled from the address; you can overwrite it.",
+            )
+    
+        bodenwert_m2 = brw_input
 
     with st.expander("Sachwert assumptions"):
         nhk_haus = st.number_input("NHK house (€/m²)", value=865.0, step=10.0)
@@ -371,14 +415,6 @@ with st.sidebar:
             p = a.number_input(f"Comparable {i + 1} (€/m²)", min_value=0.0, value=defaults[i], step=50.0, key=f"vw_{i}")
             adj = b.number_input("Adj. (%)", value=0.0, step=1.0, key=f"vwa_{i}")
             vergleich.append((p, adj))
-
-loc_geo, loc_boden, loc_immo, loc_immo_err, loc_error = None, [], [], None, None
-if address.strip():
-    try:
-        with st.spinner("Looking up values…"):
-            loc_geo, loc_boden, loc_immo, loc_immo_err = lookup_all(address)
-    except requests.RequestException as e:
-        loc_error = str(e)
 
 # =========================================================
 # CALCULATIONS
@@ -459,10 +495,6 @@ if address.strip():
                 "ZIP only: using the centre of the postcode area, so zones may not "
                 "match your plot. A street address is more accurate."
             )
-
-        # keep only real BRW zones and real IMRW layers
-        brw_hits = [h for h in loc_boden if has_value(h["current_brw"])]
-        imrw_hits = [it for it in loc_immo if is_imrw(it)]
 
         col_b, col_i = st.columns(2, gap="large")
 
