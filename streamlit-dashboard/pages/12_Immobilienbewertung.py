@@ -272,7 +272,9 @@ def verdict_banner(value: float, label: str) -> None:
         """,
         unsafe_allow_html=True,
     )
-
+    
+def has_value(v) -> bool:
+    return str(v).strip().lower() not in ("", "-", "–", "none", "nan", "n/a", "null")
 
 # =========================================================
 # SIDEBAR – ALL INPUTS
@@ -415,20 +417,29 @@ if address.strip():
                 "ZIP only: using the centre of the postcode area, so zones may not "
                 "match your plot. A street address is more accurate."
             )
+
+        # keep only real BRW zones and real IMRW layers
+        brw_hits = [h for h in loc_boden if has_value(h["current_brw"])]
+        imrw_hits = []
+        for it in loc_immo:
+            r = pick_row(list(it["rows"]), ["immobilienrichtwert", "richtwert"])
+            if r and has_value(r[2]):
+                imrw_hits.append(it)
+
         col_b, col_i = st.columns(2, gap="large")
 
         with col_b:
             subtitle("Bodenrichtwert")
-            if not loc_boden:
+            if not brw_hits:
                 st.warning("No Bodenrichtwert found at this point.")
             else:
                 idx = 0
-                if len(loc_boden) > 1:
+                if len(brw_hits) > 1:
                     idx = st.selectbox(
-                        "Zone", range(len(loc_boden)), key="brw_zone",
-                        format_func=lambda i: f'{loc_boden[i]["layerName"]} – {loc_boden[i]["current_brw"]}',
+                        "Zone", range(len(brw_hits)), key="brw_zone",
+                        format_func=lambda i: f'{brw_hits[i]["layerName"]} – {brw_hits[i]["current_brw"]}',
                     )
-                h = loc_boden[idx]
+                h = brw_hits[idx]
                 cards_row([
                     card("Current BRW", esc(h["current_brw"]), style="accent"),
                     card("Tax reference BRW", esc(h["tax_brw"])),
@@ -451,35 +462,33 @@ if address.strip():
             subtitle("Immobilienrichtwerte")
             if loc_immo_err:
                 st.error(f"Immobilienrichtwerte lookup failed: {loc_immo_err}")
-            elif not loc_immo:
+            elif not imrw_hits:
                 st.warning("No Immobilienrichtwert found at this point.")
             else:
                 jdx = 0
-                if len(loc_immo) > 1:
+                if len(imrw_hits) > 1:
                     jdx = st.selectbox(
-                        "Layer", range(len(loc_immo)), key="imrw_layer",
-                        format_func=lambda i: loc_immo[i]["layerName"],
+                        "Layer", range(len(imrw_hits)), key="imrw_layer",
+                        format_func=lambda i: (
+                            f'{imrw_hits[i]["layerName"]} – '
+                            f'{pick_row(list(imrw_hits[i]["rows"]), ["immobilienrichtwert", "richtwert"])[2]}'
+                        ),
                     )
-                item = loc_immo[jdx]
+                item = imrw_hits[jdx]
                 rows = list(item["rows"])
 
-                # headline value and reference date, found by field name
-                main = pick_row(rows, ["immobilienrichtwert", "richtwert", "€/m", "wert"])
-                used = {main[0]} if main else set()
+                main = pick_row(rows, ["immobilienrichtwert", "richtwert"])
+                used = {main[0]}
                 date = pick_row(rows, ["stichtag", "datum", "stand"], skip=used)
                 if date:
                     used.add(date[0])
-                elif len(rows) > len(used):  # fallback: first unused row
+                elif len(rows) > len(used):
                     i2 = next(i for i in range(len(rows)) if i not in used)
                     date = (i2, rows[i2][0], rows[i2][1])
                     used.add(i2)
 
-                if not main and rows:  # fallback: first row
-                    main = (0, rows[0][0], rows[0][1])
-                    used.add(0)
-
                 cards_row([
-                    card(esc(main[1]), esc(main[2]), esc(item["layerName"]), "accent") if main else card("Value", "–"),
+                    card(esc(main[1]), esc(main[2]), esc(item["layerName"]), "accent"),
                     card(esc(date[1]), esc(date[2])) if date else card("Reference date", "–"),
                 ])
                 spacer()
