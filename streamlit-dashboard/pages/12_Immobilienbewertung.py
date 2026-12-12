@@ -256,7 +256,9 @@ def imrw_main(rows):
     if r:
         return r
     return (0, rows[0][0], rows[0][1]) if rows else (0, "Value", "–")
-    
+
+IMRW_WORDS = ["immobilienrichtwert", "imrw", "richtwert"]
+
 def is_imrw(it) -> bool:
     if any(w in str(it["layerName"]).lower() for w in IMRW_WORDS):
         return True
