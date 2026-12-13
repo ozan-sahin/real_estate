@@ -590,7 +590,7 @@ if address.strip():
                 #    ("Layer name", pretty_layer(item["layerName"])),
                 #])
                 with st.expander("All Immobilienrichtwert attributes"):
-                    info_table(rows, headers=("Field", "Value"))
+                    st.json(dict(rows))
 # ----
 
 tab_overview, tab_sach, tab_ertrag, tab_vergleich = st.tabs(
