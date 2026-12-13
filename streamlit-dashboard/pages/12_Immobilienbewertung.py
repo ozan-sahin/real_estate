@@ -765,8 +765,7 @@ with tab_ertrag:
 
 with tab_vergleich:
     verdict_banner(vergleichswert, "Vergleichswert") if vergleichswert > 0 else st.info(
-        "Enter at least one comparable price per m² in the sidebar."
-    )
+        "Enter at least one comparable price per m² in the sidebar.")
 
     cards_row([
         card("Average adjusted price", f"{eur(durchschnitt_vergleich)}/m²", f"{len(gueltige)} comparable(s)"),
