@@ -154,7 +154,21 @@ st.markdown(
 # HELPERS
 # =========================================================
 
+def brw_label(h) -> str:
+    return f'{h["layerName"]} – {h["current_brw"]}'
 
+def imrw_label(it) -> str:
+    return f'{pretty_layer(it["layerName"])} – {per_m2(imrw_value(it))}'
+
+def sel_index(key: str, labels: list) -> int:
+    """Selected index of a selectbox from session_state, whether it stores an index or the label text."""
+    if not labels:
+        return 0
+    v = st.session_state.get(key, 0)
+    if isinstance(v, int):
+        return max(0, min(v, len(labels) - 1))
+    return labels.index(v) if v in labels else 0
+    
 def eur(x: float, decimals: int = 0) -> str:
     """German-style currency: €1.234.567"""
     if x < 0:
@@ -379,8 +393,8 @@ with st.sidebar:
     st.session_state.setdefault("brw_input", 660.0)
     st.session_state.setdefault("imrw_input", 0.0)
 
-    z_idx = max(0, min(int(st.session_state.get("brw_zone", 0)), len(brw_hits) - 1)) if brw_hits else 0
-    l_idx = max(0, min(int(st.session_state.get("imrw_layer", 0)), len(imrw_hits) - 1)) if imrw_hits else 0
+    z_idx = sel_index("brw_zone", [brw_label(h) for h in brw_hits])
+    l_idx = sel_index("imrw_layer", [imrw_label(it) for it in imrw_hits])
     sig = (address.strip(), z_idx, l_idx)
 
     if address.strip() and loc_geo is not None and st.session_state.get("rw_sig") != sig:
@@ -535,7 +549,7 @@ if address.strip():
                 if len(brw_hits) > 1:
                     idx = st.selectbox(
                         "Zone", range(len(brw_hits)), key="brw_zone",
-                        format_func=lambda i: f'{brw_hits[i]["layerName"]} – {brw_hits[i]["current_brw"]}',
+                        format_func=lambda i: brw_label(brw_hits[i]),
                     )
                 h = brw_hits[idx]
                 cards_row([
@@ -572,7 +586,7 @@ if address.strip():
                 if len(imrw_hits) > 1:
                     jdx = st.selectbox(
                         "Layer", range(len(imrw_hits)), key="imrw_layer",
-                        format_func=lambda i: f'{pretty_layer(imrw_hits[i]["layerName"])} – {per_m2(imrw_value(imrw_hits[i]))}',
+                        format_func=lambda i: imrw_label(imrw_hits[i]),
                     )
                 item = imrw_hits[jdx]
                 rows = list(item["rows"])
