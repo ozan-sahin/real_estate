@@ -17,18 +17,32 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-@st.cache_data(show_spinner=False, ttl=3600)
+USE_BORIS_BRW = True
+USE_BORIS_IMRW = True
+
+#@st.cache_data(show_spinner=False, ttl=3600)
 def lookup_all(query: str):
-    geo = brw.geocode(query)
+    geo, boden, immo, boden_err, immo_err = None, [], [], None, None
+    try:
+        geo = brw.geocode(query)
+    except Exception as e:
+        return geo, boden, immo, f"Geocoding failed: {e}", immo_err
     if not geo:
-        return None, [], [], None
-    boden, immo, immo_err = [], [], None
-    boden = brw.parse_brw(brw.identify(geo["lat"], geo["lon"], "boden"), geo)
-    try:  # an immo failure shouldn't break the Bodenrichtwert block
-        immo = brw.parse_immo(brw.identify(geo["lat"], geo["lon"], "immo"))
-    except requests.RequestException as e:
-        immo_err = str(e)
-    return geo, boden, immo, immo_err
+        return geo, boden, immo, boden_err, immo_err
+
+    if USE_BORIS_BRW:
+        try:
+            boden = brw.parse_brw(brw.identify(geo["lat"], geo["lon"], "boden"), geo)
+        except Exception as e:
+            boden_err = str(e)
+            if isinstance(e, requests.ConnectionError):  # same host, don't wait twice
+                return geo, boden, immo, boden_err, "Skipped: server not reachable"
+    if USE_BORIS_IMRW:
+        try:
+            immo = brw.parse_immo(brw.identify(geo["lat"], geo["lon"], "immo"))
+        except Exception as e:
+            immo_err = str(e)
+    return geo, boden, immo, boden_err, immo_err
     
 GESAMTLEBEN = 80
 FAIR_BAND_PCT = 5.0  # asking price within ±5% of value counts as "fair"
