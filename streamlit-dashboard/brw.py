@@ -111,7 +111,13 @@ def identify(lat, lon, kind="boden", *, layers=None, layer_defs=None, url=None,
         data["layerDefs"] = defs
     r = requests.post(url or cfg["url"], data=data, timeout=timeout, verify=VERIFY_SSL)
     r.raise_for_status()
-    return r.json()
+    try:
+        result = r.json()
+    except ValueError:
+        raise requests.RequestException(f"Non-JSON response: {r.text[:200]}")
+    if "error" in result:
+        raise requests.RequestException(f"ArcGIS error: {result['error']}")
+    return result
 
 
 def identify_brw(lat, lon, **kw) -> dict:
