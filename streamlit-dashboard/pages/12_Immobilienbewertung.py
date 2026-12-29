@@ -391,14 +391,18 @@ with st.sidebar:
         a, b = st.columns(2)
         grundstueck = a.number_input("Plot (m²)", min_value=0.0, value=488.0, step=10.0)
 
-    # ---- lookup (cached) ----
-    loc_geo, loc_boden, loc_immo, loc_immo_err, loc_error = None, [], [], None, None
-    if address.strip():
-        try:
-            with st.spinner("Looking up values…"):
-                loc_geo, loc_boden, loc_immo, loc_immo_err = lookup_all(address)
-        except requests.RequestException as e:
-            loc_error = str(e)
+    # ---- lookup only on button click ----
+    if st.button("Look up values", disabled=not address.strip()):
+        with st.spinner("Looking up values…"):
+            st.session_state["lookup"] = (address.strip(), lookup_all(address.strip()))
+        st.session_state.pop("rw_sig", None)
+
+    saved_address, result = st.session_state.get("lookup", (None, None))
+    looked_up = result is not None and saved_address == address.strip()
+    loc_geo, loc_boden, loc_immo, loc_boden_err, loc_immo_err = (
+        result if looked_up else (None, [], [], None, None)
+    )
+    loc_error = loc_boden_err if loc_geo is None else None
 
     brw_hits = [h for h in loc_boden if has_value(h["current_brw"])]
     imrw_hits = [it for it in loc_immo if is_imrw(it)]
