@@ -408,8 +408,8 @@ with st.sidebar:
     imrw_hits = [it for it in loc_immo if is_imrw(it)]
 
     # ---- fill the inputs when the address (or selected zone/layer) changes ----
-    st.session_state.setdefault("brw_input", 660.0)
-    st.session_state.setdefault("imrw_input", 0.0)
+    st.session_state.setdefault("brw_input", 950.0)
+    st.session_state.setdefault("imrw_input", 3750.0)
 
     z_idx = sel_index("brw_zone", [brw_label(h) for h in brw_hits])
     l_idx = sel_index("imrw_layer", [imrw_label(it) for it in imrw_hits])
