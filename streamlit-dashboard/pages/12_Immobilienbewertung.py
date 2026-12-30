@@ -379,17 +379,17 @@ with st.sidebar:
         address = st.text_input("Address or ZIP code",
                         placeholder="e.g. Bataverstraße 10, 41462 Neuss or 40213")
         ask_price = st.number_input(
-            "Asking price (€)", min_value=0.0, value=400000.0, step=5000.0, format="%.0f"
+            "Asking price (€)", min_value=0.0, value=118500.0, step=5000.0, format="%.0f"
         )
         herstellungsjahr = st.number_input(
             "Year built", min_value=1800, max_value=pd.Timestamp.now().year,
-            value=1981, step=1,
+            value=1964, step=1,
         )
         a, b = st.columns(2)
-        wohnflaeche = a.number_input("Living area (m²)", min_value=0.0, value=136.0, step=5.0)
-        garage_flaeche = b.number_input("Garage (m²)", min_value=0.0, value=22.0, step=5.0)
+        wohnflaeche = a.number_input("Living area (m²)", min_value=0.0, value=30.0, step=5.0)
+        garage_flaeche = b.number_input("Garage (m²)", min_value=0.0, value=0.0, step=5.0)
         a, b = st.columns(2)
-        grundstueck = a.number_input("Plot (m²)", min_value=0.0, value=488.0, step=10.0)
+        grundstueck = a.number_input("Plot (m²)", min_value=0.0, value=49.0, step=10.0)
 
     # ---- lookup only on button click ----
     if st.button("Look up values", disabled=not address.strip()):
